@@ -155,7 +155,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
             </div>
             <div class="field">
               <label>Styling (np. 666)</label>
-              <input id="quickRimStyling" placeholder="np. 666 lub 437M">
+             <input id="quickRimStyling" inputmode="numeric" placeholder="np. 666 lub 437">
             </div>
           </div>
           <div id="quickRimStylingOptions" class="styling-picker" style="display:none"></div>
@@ -482,22 +482,22 @@ function renderRims(){
     if(loc && r.location!==loc) return false;
     if(!rawQ) return true;
 
-    const stClean=String(r.styling||'').toLowerCase().replace(/^styling\s*/i,'').trim();
+    const stDigits=String(r.styling||'').replace(/\D/g,'');
     const oemClean=String(r.productNumber||'').toLowerCase().trim();
 
-    // 1. Jawne wyszukiwanie po stylingu (np. "styling 666" lub "st 666")
-    const explicitSt=rawQ.match(/^(?:styling|st)\s*([a-z0-9]+)$/i);
+    // 1. Jawne wyszukiwanie po stylingu (np. "styling 666" lub "st 437")
+    const explicitSt=rawQ.match(/^(?:styling|st)\s*(\d+)/i);
     if(explicitSt){
-      const target=explicitSt[1].toLowerCase();
-      return stClean===target || stClean.split(/[\s\/\-]+/).includes(target);
+      const [, targetDigits]=explicitSt;
+      return stDigits===targetDigits;
     }
 
-    // 2. Krótki numer wzoru (1-4 znaki, np. "666", "437m") -> szukaj WYŁĄCZNIE w kolumnie Styling (nie miesza z OEM)
-    if(/^\d{1,4}[a-z]?$/i.test(rawQ)){
-      return stClean===rawQ || stClean.split(/[\s\/\-]+/).includes(rawQ);
+    // 2. Krótka liczba (1-4 cyfry, np. "666", "437") -> szukaj WYŁĄCZNIE po cyfrach Stylingu (znajdzie też 666M / 437M)
+    if(/^\d{1,4}$/.test(rawQ)){
+      return stDigits===rawQ;
     }
 
-    // 3. Dłuższy kod (5-7 znaków alfanumerycznych, np. "8090192") -> szukaj w Numerze OEM (oraz pełnym tekście bez fałszywych trafień)
+    // 3. Dłuższy kod (5-7 znaków alfanumerycznych, np. "8090192") -> szukaj w Numerze OEM
     if(/^[a-z0-9]{5,7}$/i.test(rawQ)){
       return oemClean.includes(rawQ);
     }
