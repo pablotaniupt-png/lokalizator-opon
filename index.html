@@ -21,6 +21,17 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 .app-toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:100;display:flex;align-items:center;gap:9px;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:999px;background:#176b5b;color:#fff;box-shadow:0 10px 30px rgba(16,24,40,.22);font-size:15px;font-weight:750;opacity:0;visibility:hidden;transform:translate(-50%,12px);transition:opacity .18s ease,transform .18s ease,visibility .18s;pointer-events:none;text-align:center}.app-toast::before{content:"✓";display:grid;place-items:center;width:21px;height:21px;flex:0 0 21px;border-radius:50%;background:rgba(255,255,255,.2);font-size:14px}.app-toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}.app-toast.error{background:#b42318}.app-toast.error::before{content:"!"}.app-toast.info{background:#344054}.app-toast.info::before{content:"i"}
 .app-confirm{position:fixed;inset:0;z-index:110;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.5)}.app-confirm.open{display:flex}.app-confirm-box{width:min(440px,100%);background:#fff;border-radius:18px;padding:22px;box-shadow:0 18px 55px rgba(16,24,40,.25)}.app-confirm-box h3{margin:0 0 10px;font-size:19px}.app-confirm-message{white-space:pre-line;color:#475467;line-height:1.5}.app-confirm-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}.app-confirm-actions .btn{min-width:94px}.app-confirm-actions .btn.danger-confirm{background:#b42318;border-color:#b42318;color:#fff}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.48);display:none;align-items:center;justify-content:center;padding:18px;z-index:20}.modal.open{display:flex}.modal-box{width:min(720px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:20px}.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.modal-head h3{margin:0}.close{border:0;background:#f2f4f7;width:36px;height:36px;border-radius:9px;font-size:20px}
+.key-box{grid-column:1/-1;background:#f0f7f5;border:2px solid #99c7bc;border-radius:14px;padding:14px}
+.key-box-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.key-badge{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;background:#176b5b;color:#fff;padding:4px 9px;border-radius:999px}
+.key-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.key-box input{border:1.5px solid #7ab3a5;font-weight:700}
+.styling-picker{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.styling-option{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid #b8d8d0;background:#fff;transition:background .15s,border-color .15s}
+.styling-option:hover{background:#e3f1ed;border-color:#176b5b}
+.styling-option strong{color:#176b5b;font-size:14px}
+.styling-option span{font-size:13px;color:#344054}
+@media(max-width:800px){.key-grid{grid-template-columns:1fr}}
 @media(max-width:800px){.app{padding:14px}.stats{grid-template-columns:repeat(2,1fr)}.form-grid,.quick{grid-template-columns:1fr}.brand h1{font-size:19px}.nav{width:100%}.nav button{flex:1}.hero{padding:18px}}
 </style>
 </head>
@@ -132,14 +143,24 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
           </div>
           <div id="rimNextIdInfo" class="label" style="margin-top:4px;font-size:12px">Ostatnie w bazie: brak</div>
         </div>
-        <div class="field"><label>Styling</label><input id="quickRimStyling" placeholder="Uzupełni się z katalogu lub wpisz ręcznie"></div>
-        <div class="field"><label>Rozmiar</label><input id="quickRimSize" placeholder="np. 8,5JX19 ET:46"></div>
-        <div class="field full">
-          <label>Numer OEM (maks. 7 znaków: litery i cyfry)</label>
-          <div style="display:flex;gap:8px;align-items:center">
-            <input id="quickRimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074" style="flex:1;min-width:0">
+        <div class="key-box">
+          <div class="key-box-head">
+            <span class="key-badge">★ Kluczowe dane z katalogu</span>
+            <span class="label" style="font-size:12px">Wpisz Numer OEM <b>lub</b> numer Stylingu, aby pobrać resztę</span>
           </div>
+          <div class="key-grid">
+            <div class="field">
+              <label>Numer OEM (maks. 7 znaków)</label>
+              <input id="quickRimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074">
+            </div>
+            <div class="field">
+              <label>Styling (np. 666)</label>
+              <input id="quickRimStyling" placeholder="np. 666 lub 437M">
+            </div>
+          </div>
+          <div id="quickRimStylingOptions" class="styling-picker" style="display:none"></div>
         </div>
+        <div class="field full"><label>Rozmiar</label><input id="quickRimSize" placeholder="np. 8,5JX19 ET:46"></div>
         <div class="field"><label>Ilość *</label><input id="quickRimQuantity" type="number" min="1" step="1" value="1" required></div>
         <div class="field"><label>Lokalizacja *</label><input id="quickRimLocation" list="rimLocationSuggestions" required placeholder="np. Regał A / Poziom 2"></div>
         <div class="field full"><label>Uwagi</label><textarea id="quickRimNotes" rows="2" placeholder="Opcjonalne informacje"></textarea></div>
@@ -455,17 +476,123 @@ function renderRims(){
   const locs=rimLocations(),selected=filterEl.value;
   filterEl.innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selected))filterEl.value=selected;
-  const q=searchEl.value.trim().toLowerCase(),loc=filterEl.value;
+  const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value;
+
   const filtered=rims.filter(r=>{
+    if(loc && r.location!==loc) return false;
+    if(!rawQ) return true;
+
+    const stClean=String(r.styling||'').toLowerCase().replace(/^styling\s*/i,'').trim();
+    const oemClean=String(r.productNumber||'').toLowerCase().trim();
+
+    // 1. Jawne wyszukiwanie po stylingu (np. "styling 666" lub "st 666")
+    const explicitSt=rawQ.match(/^(?:styling|st)\s*([a-z0-9]+)$/i);
+    if(explicitSt){
+      const target=explicitSt[1].toLowerCase();
+      return stClean===target || stClean.split(/[\s\/\-]+/).includes(target);
+    }
+
+    // 2. Krótki numer wzoru (1-4 znaki, np. "666", "437m") -> szukaj WYŁĄCZNIE w kolumnie Styling (nie miesza z OEM)
+    if(/^\d{1,4}[a-z]?$/i.test(rawQ)){
+      return stClean===rawQ || stClean.split(/[\s\/\-]+/).includes(rawQ);
+    }
+
+    // 3. Dłuższy kod (5-7 znaków alfanumerycznych, np. "8090192") -> szukaj w Numerze OEM (oraz pełnym tekście bez fałszywych trafień)
+    if(/^[a-z0-9]{5,7}$/i.test(rawQ)){
+      return oemClean.includes(rawQ);
+    }
+
+    // 4. Pozostałe frazy (np. lokalizacja, rozmiar, uwagi)
     const hay=[r.completeId,r.styling,r.size,r.productNumber,r.location,r.notes].join(' ').toLowerCase();
-    return (!q||hay.includes(q))&&(!loc||r.location===loc);
+    return hay.includes(rawQ);
   });
+
   rowsEl.innerHTML=filtered.length?filtered.map(r=>`<tr><td>${esc(r.completeId||'—')}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
- const dl=$('#rimLocationSuggestions');
+  const dl=$('#rimLocationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
   updateNextRimIdHints();
 }
-function openRim(id){
+
+async function lookupRimFields(productNumber, prefix){
+  const value=String(productNumber||'').trim();
+  if(!value)return;
+  if(!/^[A-Za-z0-9]{1,7}$/.test(value))return;
+  try{
+    const result=await jsonp({action:'lookupRim',productNumber:value});
+    if(result&&result.found){
+      const styling=$('#'+prefix+'Styling'),size=$('#'+prefix+'Size'),notes=$('#'+prefix+'Notes');
+      if(styling)styling.value=result.styling||'';
+      if(size)size.value=result.size||'';
+      if(notes)notes.value=result.notes||'';
+      const box=$('#'+prefix+'StylingOptions');
+      if(box){box.style.display='none';box.innerHTML='';}
+      showAppToast('Dane pobrane z katalogu po numerze OEM','info');
+    }
+  }catch(e){console.warn('Lookup katalogu felg:',e);}
+}
+
+let stylingLookupTimer=null;
+async function lookupRimByStyling(stylingVal, prefix){
+  const box=$('#'+prefix+'StylingOptions');
+  const q=String(stylingVal||'').trim();
+  if(!q){
+    if(box){box.style.display='none';box.innerHTML='';}
+    return;
+  }
+  try{
+    const res=await jsonp({action:'lookupByStyling',styling:q});
+    const matches=(res&&Array.isArray(res.matches))?res.matches:[];
+    if(!box)return;
+    if(!matches.length){
+      box.style.display='none';
+      box.innerHTML='';
+      return;
+    }
+    box.innerHTML=`<div class="label" style="font-size:12px;font-weight:700;color:#0f5145">Wybierz wariant z katalogu (${matches.length}):</div>`+
+      matches.map((m,idx)=>`
+        <button type="button" class="styling-option" data-pick-idx="${idx}">
+          <div>
+            <strong>OEM: ${esc(m.productNumber||'brak')}</strong> • <span>Styling ${esc(m.styling)}</span><br>
+            <span><b>${esc(m.size||'brak rozmiaru')}</b> ${m.notes?'— '+esc(m.notes):''}</span>
+          </div>
+          <span class="badge">Wybierz →</span>
+        </button>
+      `).join('');
+    box.style.display='flex';
+
+    box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const picked=matches[Number(btn.dataset.pickIdx)];
+        if(!picked)return;
+        const oemInp=$('#'+prefix+'Product'),stInp=$('#'+prefix+'Styling'),sizeInp=$('#'+prefix+'Size'),notesInp=$('#'+prefix+'Notes');
+        if(oemInp)oemInp.value=picked.productNumber||'';
+        if(stInp)stInp.value=picked.styling||'';
+        if(sizeInp)sizeInp.value=picked.size||'';
+        if(notesInp)notesInp.value=picked.notes||'';
+        box.style.display='none';
+        box.innerHTML='';
+        showAppToast('Uzupełniono wariant OEM '+picked.productNumber,'info');
+      });
+    });
+  }catch(e){console.warn('Lookup po Stylingu:',e);}
+}
+
+function limitRimOemInput(input){
+  input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
+}
+limitRimOemInput($('#quickRimProduct'));
+limitRimOemInput($('#rimProduct'));
+$('#quickRimProduct').addEventListener('change',()=>lookupRimFields($('#quickRimProduct').value,'quickRim'));
+$('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').value,'rim'));
+
+$('#quickRimStyling').addEventListener('input',()=>{
+  clearTimeout(stylingLookupTimer);
+  stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
+});
+$('#rimStyling').addEventListener('input',()=>{
+  clearTimeout(stylingLookupTimer);
+  stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
+});function openRim(id){
   const r=rims.find(x=>x.id===id);if(!r)return;
   $('#editRimId').value=r.id;
   $('#rimCompleteId').value=r.completeId||'';
