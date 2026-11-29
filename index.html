@@ -1415,19 +1415,6 @@ function jsonp(params, timeout=15000){
     document.head.appendChild(script);
   });
 }
-return new Promise((resolve,reject)=>{
-const callback='__lokalizatorOpon_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
-const script=document.createElement('script');
-let finished=false;
-const cleanup=()=>{delete window[callback];script.remove();clearTimeout(timer);};
-const timer=setTimeout(()=>{if(finished)return;finished=true;cleanup();reject(new Error('Przekroczono czas połączenia z Google Sheets.'));},timeout);
-window[callback]=(data)=>{if(finished)return;finished=true;cleanup();resolve(data);};
-script.onerror=()=>{if(finished)return;finished=true;cleanup();reject(new Error('Nie udało się połączyć z Google Sheets.'));};
-const query=new URLSearchParams({...params,callback,ts:String(Date.now())});
-script.src=API_URL+'?'+query.toString();
-document.head.appendChild(script);
-});
-}
 
 async function apiGet(){
   const data=await jsonp({action:'get'});
