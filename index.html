@@ -963,7 +963,7 @@ function openMixCompleteDialog(planItems, stylingLabel){
     ${summaryLines}<br><br>
     Po potwierdzeniu te 4 sztuki otrzymają <b>ID Kompletu: ${esc(nextK)}</b>, zostaną przeniesione na nowy wspólny regał, a w ich uwagach zapiszę poprzednie lokalizacje (<b>Zebrano z: ${esc(oldLocs.join(' + '))}</b>).
   `;
-  $('#completeMixNewLocation').value = oldLocs.length === 1 ? oldLocs : '';
+    $('#completeMixNewLocation').value = oldLocs.length === 1 ? oldLocs.at(0) : '';
   $('#completeMixModal').classList.add('open');
   setTimeout(() => $('#completeMixNewLocation')?.focus(), 50);
 }
@@ -975,7 +975,7 @@ function checkAndPromptMixedComplete(savedRim){
   const looseMixMap=getLooseMixCompleteMap();
   const plan=looseMixMap.get(savedRim.id);
   if(plan && plan.length>=2){
-    openMixCompleteDialog(plan, savedRim.styling || plan.rim.styling);
+  openMixCompleteDialog(plan, savedRim.styling || plan.at(0).rim.styling);
   }
 }
 
@@ -1059,12 +1059,12 @@ $('#rimForm').addEventListener('submit',async function(e){
 });
 
 $('#rimRows').addEventListener('click',async function(e){
-    const mixLink=e.target.closest('[data-rim-mix-link]');
-  if(mixLink){
-    const plan=getLooseMixCompleteMap().get(mixLink.dataset.rimMixLink);
-    if(plan&&plan.length)openMixCompleteDialog(plan,plan.rim.styling);
-    return;
-  }
+      const mixLink=e.target.closest('[data-rim-mix-link]');
+if(mixLink){
+  const plan=getLooseMixCompleteMap().get(mixLink.dataset.rimMixLink);
+  if(plan&&plan.length)openMixCompleteDialog(plan,plan.at(0).rim.styling);
+  return;
+}
   const edit=e.target.closest('[data-rim-edit]');
   const del=e.target.closest('[data-rim-delete]');
   if(edit){openRim(edit.dataset.rimEdit);return;}
