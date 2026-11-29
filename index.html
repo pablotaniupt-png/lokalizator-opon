@@ -1672,7 +1672,7 @@ async function lookupRimByStyling(stylingVal, prefix){
       `).join('');
     box.style.display='flex';
 
-    box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
+        box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const picked=matches[Number(btn.dataset.pickIdx)];
         if(!picked)return;
@@ -1683,59 +1683,15 @@ async function lookupRimByStyling(stylingVal, prefix){
         if(notesInp)notesInp.value=picked.notes||'';
         box.style.display='none';
         box.innerHTML='';
-        if(prefix==='quickRim')checkMatchingRimInStock();
         showAppToast('Uzupełniono wariant OEM '+picked.productNumber,'info');
       });
     });
   }catch(e){console.warn('Lookup po Stylingu:',e);}
-const box=$('#'+prefix+'StylingOptions');
-const q=String(stylingVal||'').trim();
-if(!q){
-if(box){box.style.display='none';box.innerHTML='';}
-return;
 }
-try{
-const res=await jsonp({action:'lookupByStyling',styling:q});
-const matches=(res&&Array.isArray(res.matches))?res.matches:[];
-if(!box)return;
-if(!matches.length){
-box.style.display='none';
-box.innerHTML='';
-return;
-}
-box.innerHTML=`<div class="label" style="font-size:12px;font-weight:700;color:#0f5145">Wybierz wariant z katalogu (${matches.length}):</div>`+
-matches.map((m,idx)=>`
-       <button type="button" class="styling-option" data-pick-idx="${idx}">
-         <div>
-           <strong>OEM: ${esc(m.productNumber||'brak')}</strong> • <span>Styling ${esc(m.styling)}</span><br>
-           <span><b>${esc(m.size||'brak rozmiaru')}</b> ${m.notes?'— '+esc(m.notes):''}</span>
-         </div>
-         <span class="badge">Wybierz →</span>
-       </button>
-     `).join('');
-box.style.display='flex';
 
-box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
-btn.addEventListener('click',()=>{
-const picked=matches[Number(btn.dataset.pickIdx)];
-if(!picked)return;
-const oemInp=$('#'+prefix+'Product'),stInp=$('#'+prefix+'Styling'),sizeInp=$('#'+prefix+'Size'),notesInp=$('#'+prefix+'Notes');
-if(oemInp)oemInp.value=picked.productNumber||'';
-if(stInp)stInp.value=picked.styling||'';
-if(sizeInp)sizeInp.value=picked.size||'';
-if(notesInp)notesInp.value=picked.notes||'';
-box.style.display='none';
-box.innerHTML='';
-if(prefix==='quickRim')checkMatchingRimInStock();
-showAppToast('Uzupełniono wariant OEM '+picked.productNumber,'info');
-});
-});
-}catch(e){console.warn('Lookup po Stylingu:',e);}
-}
 
 function limitRimOemInput(input){
   input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
-input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
 }
 limitRimOemInput($('#quickRimProduct'));
 limitRimOemInput($('#rimProduct'));
@@ -1745,21 +1701,13 @@ $('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').
 $('#quickRimStyling').addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
-  checkMatchingRimInStock();
-clearTimeout(stylingLookupTimer);
-stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
-checkMatchingRimInStock();
 });
 $('#rimStyling').addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
-clearTimeout(stylingLookupTimer);
-stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
 });
-$('#quickRimSize')?.addEventListener('input',checkMatchingRimInStock);
-$('#quickRimNotes')?.addEventListener('input',checkMatchingRimInStock);
-$('#quickRimQuantity')?.addEventListener('input',checkMatchingRimInStock);
 async function handleQuickRimSubmit(keepForSecondAxle=false){
+
   const completeId=$('#quickRimCompleteId').value.trim();
   const styling=$('#quickRimStyling').value.trim();
   const size=$('#quickRimSize').value.trim();
@@ -1811,8 +1759,9 @@ async function handleQuickRimSubmit(keepForSecondAxle=false){
     if(mBox){mBox.style.display='none';mBox.innerHTML='';}
 
     await syncRimsFromCloud({silent:true});
+          checkAndPromptMixedComplete(rim);
 
-    if(keepForSecondAxle){
+        if(keepForSecondAxle){
       $('#quickRimProduct').value='';
       $('#quickRimSize').value='';
       $('#quickRimNotes').value='';
@@ -1833,63 +1782,15 @@ async function handleQuickRimSubmit(keepForSecondAxle=false){
     showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');
     $('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';
   }
-const completeId=$('#quickRimCompleteId').value.trim();
-const styling=$('#quickRimStyling').value.trim();
-const size=$('#quickRimSize').value.trim();
-const productNumber=$('#quickRimProduct').value.trim();
-const quantity=Number($('#quickRimQuantity').value);
-const location=$('#quickRimLocation').value.trim();
-const notes=$('#quickRimNotes').value.trim();
-
-if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){
-showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');
-return;
-}
-if(!location||!Number.isInteger(quantity)||quantity<1){
-showAppToast('Uzupełnij ilość i lokalizację.','error');
-return;
 }
 
 $('#quickRimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   await handleQuickRimSubmit(false);
-const rim=normalizeRim({
-id:uid(),
-completeId,
-styling,
-size,
-productNumber,
-quantity,
-location,
-notes,
-createdAt:new Date().toISOString(),
-updatedAt:new Date().toISOString()
 });
-
 $('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
   await handleQuickRimSubmit(true);
-try{
-$('#rimSyncStatus').textContent='Zapisywanie wpisu felg…';
-await apiPostRim({action:'addRim',rim});
-
-if(pendingLinkRimIds.length&&completeId){
-for(const oldId of pendingLinkRimIds){
-const oldRim=rims.find(x=>x.id===oldId);
-if(oldRim){
-await apiPostRim({
-action:'updateRim',
-rim:{...oldRim,completeId,updatedAt:new Date().toISOString()}
 });
-function checkMatchingRimInStock(){
-  const box = $('#rimSetMatchSuggestion');
-  if(box){ box.style.display = 'none'; box.innerHTML = ''; }
-}
-}
-pendingLinkRimIds=[];
-}
-
-const mBox=$('#rimSetMatchSuggestion');
-if(mBox){mBox.style.display='none';mBox.innerHTML='';}
 
 let pendingMixCompletePlan = null;
 
