@@ -1393,23 +1393,13 @@ function updateBackupInfo(){
     else box.textContent='Lokalna kopia nie została jeszcze utworzona.';
   }catch(e){box.textContent='';}
 }
-const box=$('#backupInfo'); if(!box)return;
-try{
-const raw=localStorage.getItem(BACKUP_KEY);
-if(raw){const d=new Date(JSON.parse(raw).createdAt);box.textContent='Ostatnia lokalna kopia: '+d.toLocaleString('pl-PL')+'.';}
-else box.textContent='Lokalna kopia nie została jeszcze utworzona.';
-}catch(e){box.textContent='';}
-}
 function downloadBackup(){
   const blob=new Blob([JSON.stringify(makeBackupObject(),null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='lokalizator-opon-backup-'+new Date().toISOString().slice(0,10)+'.json';
   document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);saveInternalBackup();
-const blob=new Blob([JSON.stringify(makeBackupObject(),null,2)],{type:'application/json'});
-const url=URL.createObjectURL(blob),a=document.createElement('a');
-a.href=url;a.download='lokalizator-opon-backup-'+new Date().toISOString().slice(0,10)+'.json';
-document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);saveInternalBackup();
 }
+
 
 function jsonp(params, timeout=15000){
   return new Promise((resolve,reject)=>{
