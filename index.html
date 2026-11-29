@@ -997,10 +997,7 @@ $('#appConfirmNo').addEventListener('click',()=>finishAppConfirm(false));
 $('#appConfirmYes').addEventListener('click',()=>finishAppConfirm(true));
 $('#appConfirm').addEventListener('click',e=>{if(e.target===$('#appConfirm'))finishAppConfirm(false);});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#appConfirm').classList.contains('open'))finishAppConfirm(false);});
-
-turn;}
-  const found=tires.filter(t=>String(t.serial||'').toLowerCase().includes(q));
-  function quickSearch(){
+function quickSearch(){
   const q=$('#quickSearch').value.trim().toLowerCase(),box=$('#quickResult');if(!q){box.innerHTML='';return;}
   const found=tires.filter(t=>String(t.serial||'').toLowerCase().includes(q));
   if(!found.length){box.innerHTML='<div style="background:#fff;border-radius:10px;padding:12px 14px;color:#4f5d6b">Nie znaleziono opony o takim numerze.</div>';return;}
