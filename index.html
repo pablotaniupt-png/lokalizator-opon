@@ -1391,22 +1391,15 @@ function setSyncStatus(text,ok=false){
   if(!el)return;
   el.textContent=text;
   el.style.color=ok?'#176b5b':'#66727f';
-const el=$('#syncStatus');
-if(!el)return;
-el.textContent=text;
-el.style.color=ok?'#176b5b':'#66727f';
 }
+
 function saveLocal(){
   try{localStorage.setItem(TKEY,JSON.stringify(tires));return true;}
   catch(e){showAppToast('Nie udało się zapisać lokalnej kopii danych.','error');return false;}
-try{localStorage.setItem(TKEY,JSON.stringify(tires));return true;}
-catch(e){showAppToast('Nie udało się zapisać lokalnej kopii danych.','error');return false;}
 }
 function saveRimsLocal(){
   try{localStorage.setItem(RKEY,JSON.stringify(rims));return true;}
   catch(e){showAppToast('Nie udało się zapisać lokalnej kopii felg.','error');return false;}
-try{localStorage.setItem(RKEY,JSON.stringify(rims));return true;}
-catch(e){showAppToast('Nie udało się zapisać lokalnej kopii felg.','error');return false;}
 }
 function makeBackupObject(){return {app:'lokalizator-opon',name:'Lokalizator opon i felg',version:2,createdAt:new Date().toISOString(),tires:tires,rims:rims};}
 function saveInternalBackup(){try{localStorage.setItem(BACKUP_KEY,JSON.stringify(makeBackupObject()));updateBackupInfo();}catch(e){}}
@@ -1417,6 +1410,7 @@ function updateBackupInfo(){
     if(raw){const d=new Date(JSON.parse(raw).createdAt);box.textContent='Ostatnia lokalna kopia: '+d.toLocaleString('pl-PL')+'.';}
     else box.textContent='Lokalna kopia nie została jeszcze utworzona.';
   }catch(e){box.textContent='';}
+}
 const box=$('#backupInfo'); if(!box)return;
 try{
 const raw=localStorage.getItem(BACKUP_KEY);
