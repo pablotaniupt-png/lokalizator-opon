@@ -768,12 +768,7 @@ $('#saveAndAddSecondAxleBtn').addEventListener('click',async function(){
   await handleQuickRimSubmit(true);
 });
 
-
-$('#quickRimForm').addEventListener('submit',async function(e){
-  e.preventDefault();
-  await handleQuickRimSubmit(false);
-});
-
+$('#rimForm').addEventListener('submit',async function(e){
 $('#saveAndAddSecondAxleBtn').addEventListener('click',async function(){
   await handleQuickRimSubmit(true);
 });$('#rimForm').addEventListener('submit',async function(e){
