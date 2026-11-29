@@ -353,7 +353,19 @@ function normalizeRim(r){
 function loadLocalRims(){
   try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
 }
-
+function normalizeTire(t){
+  return {
+    id:t.id||uid(),
+    serial:String(t.serial||'').trim(),
+    brand:String(t.brand||'').trim(),
+    size:String(t.size||'').trim(),
+    status:String(t.status||'Na magazynie'),
+    location:String(t.location||'').trim(),
+    notes:String(t.notes||'').trim(),
+    createdAt:t.createdAt||new Date().toISOString(),
+    updatedAt:t.updatedAt||new Date().toISOString()
+  };
+}
 function loadLocal(){
   try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
 }
@@ -394,6 +406,7 @@ function saveRimsLocal(){
   try{localStorage.setItem(RKEY,JSON.stringify(rims));return true;}
   catch(e){showAppToast('Nie udało się zapisać lokalnej kopii felg.','error');return false;}
 }
+
 
 function makeBackupObject(){return {app:'lokalizator-opon',name:'Lokalizator opon i felg',version:2,createdAt:new Date().toISOString(),tires:tires,rims:rims};}
 function saveInternalBackup(){try{localStorage.setItem(BACKUP_KEY,JSON.stringify(makeBackupObject()));updateBackupInfo();}catch(e){}}
