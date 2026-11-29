@@ -2060,11 +2060,6 @@ function updateTirePreview(){
   if(!prev)return;
   if(!parsed.size&&!parsed.autoNote){prev.textContent='';return;}
   prev.textContent='Podgląd: '+(parsed.size||'—')+(parsed.autoNote?' | '+parsed.autoNote:'');
-const parsed=parseQuickTireSpec($('#quickSize')?.value||'');
-const prev=$('#quickTirePreview');
-if(!prev)return;
-if(!parsed.size&&!parsed.autoNote){prev.textContent='';return;}
-prev.textContent='Podgląd: '+(parsed.size||'—')+(parsed.autoNote?' | '+parsed.autoNote:'');
 }
 
 function resetQuickTireAll(){
@@ -2075,14 +2070,8 @@ function resetQuickTireAll(){
   document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
   if($('#quickTirePreview'))$('#quickTirePreview').textContent='';
   $('#quickBrand')?.focus();
-const form=$('#quickTireForm');
-if(form)form.reset();
-selectedSpeedIdx='';
-selectedHomologations=[];
-document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
-if($('#quickTirePreview'))$('#quickTirePreview').textContent='';
-$('#quickBrand')?.focus();
 }
+
 
 $('#resetQuickTireBtn')?.addEventListener('click',resetQuickTireAll);
 
