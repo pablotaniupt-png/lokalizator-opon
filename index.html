@@ -147,6 +147,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
             <button class="btn" type="button" id="newRimParaId" title="Wstaw następny wolny numer pary">+ Para (PARA1)</button>
           </div>
           <div id="rimNextIdInfo" class="label" style="margin-top:4px;font-size:12px">Ostatnie w bazie: brak</div>
+<div id="rimSetMatchSuggestion" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;background:#eef7f4;border:1.5px solid #176b5b;font-size:13px"></div>
         </div>
         <div class="key-box">
           <div class="key-box-head">
@@ -518,6 +519,73 @@ function renderRims(){
   updateNextRimIdHints();
 }
 
+let pendingLinkRimIds = [];
+
+function checkMatchingRimInStock(){
+  const box = $('#rimSetMatchSuggestion');
+  if(!box) return;
+  pendingLinkRimIds = [];
+
+  const stDigits = String($('#quickRimStyling')?.value || '').replace(/\D/g, '');
+  const size = String($('#quickRimSize')?.value || '').trim().toLowerCase();
+  const qtyNew = Math.max(1, Number($('#quickRimQuantity')?.value) || 1);
+
+  if(!stDigits || !size){
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+
+  const candidates = (rims || []).filter(r => {
+    const rSt = String(r.styling || '').replace(/\D/g, '');
+    if(!rSt || rSt !== stDigits) return false;
+
+    const rSize = String(r.size || '').trim().toLowerCase();
+    if(!rSize || rSize === size) return false;
+
+    const cid = String(r.completeId || '').trim().toUpperCase();
+    if(!cid) return true;
+    const groupTotal = rims
+      .filter(x => String(x.completeId || '').trim().toUpperCase() === cid)
+      .reduce((sum, x) => sum + (Number(x.quantity) || 0), 0);
+    return groupTotal < 4;
+  });
+
+  if(!candidates.length){
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+
+  const [match] = candidates;
+  const totalQty = (Number(match.quantity) || 0) + qtyNew;
+  const existingCid = String(match.completeId || '').trim();
+  const hasExistingK = Boolean(existingCid && /^K\d+$/i.test(existingCid));
+  const ids = getNextRimSetIds();
+  const targetCid = hasExistingK ? existingCid : ids.nextK;
+
+  const titleText = hasExistingK
+    ? `Wykryto drugą oś w niepełnym komplecie <b>${esc(existingCid)}</b>:`
+    : `Wykryto brakującą drugą oś do kompletu mieszanego na magazynie:`;
+  const btnLabel = hasExistingK
+    ? `+ Dołącz 2. oś do ${esc(existingCid)} (razem ${totalQty} szt.)`
+    : `★ Połącz w komplet mieszany ${esc(targetCid)} (razem ${totalQty} szt.)`;
+
+  box.innerHTML = `
+    <div style="color:#0f5145;margin-bottom:6px">${titleText}<br>
+      <span style="color:#344054"><b>${match.quantity} szt.</b> • St. ${esc(match.styling || '—')} • ${esc(match.size)} • Regał: <b>${esc(match.location)}</b></span>
+    </div>
+    <button type="button" class="btn primary" id="applyRimSetMatchBtn" style="padding:7px 12px;font-size:13px">${btnLabel}</button>
+  `;
+  box.style.display = 'block';
+
+  $('#applyRimSetMatchBtn').addEventListener('click', () => {
+    $('#quickRimCompleteId').value = targetCid;
+    pendingLinkRimIds = [match.id];
+    box.innerHTML = `<span style="color:#176b5b;font-weight:700">✓ Połączono osie! Przy zapisie obie pozycje otrzymają ID: ${esc(targetCid)}.</span>`;
+  });
+}
+
 async function lookupRimFields(productNumber, prefix){
   const value=String(productNumber||'').trim();
   if(!value)return;
@@ -531,6 +599,7 @@ async function lookupRimFields(productNumber, prefix){
       if(notes)notes.value=result.notes||'';
       const box=$('#'+prefix+'StylingOptions');
       if(box){box.style.display='none';box.innerHTML='';}
+      if(prefix==='quickRim') checkMatchingRimInStock();
       showAppToast('Dane pobrane z katalogu po numerze OEM','info');
     }
   }catch(e){console.warn('Lookup katalogu felg:',e);}
@@ -576,6 +645,7 @@ async function lookupRimByStyling(stylingVal, prefix){
         if(notesInp)notesInp.value=picked.notes||'';
         box.style.display='none';
         box.innerHTML='';
+        if(prefix==='quickRim') checkMatchingRimInStock();
         showAppToast('Uzupełniono wariant OEM '+picked.productNumber,'info');
       });
     });
@@ -593,83 +663,14 @@ $('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').
 $('#quickRimStyling').addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
+  checkMatchingRimInStock();
 });
 $('#rimStyling').addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
-});function openRim(id){
-  const r=rims.find(x=>x.id===id);if(!r)return;
-  $('#editRimId').value=r.id;
-  $('#rimCompleteId').value=r.completeId||'';
-  $('#rimStyling').value=r.styling;
-  $('#rimSize').value=r.size||'';
-  $('#rimProduct').value=r.productNumber;
-  $('#rimQuantity').value=r.quantity;
-  $('#rimLocation').value=r.location;
-  $('#rimNotes').value=r.notes;
-  $('#rimModalTitle').textContent='Edytuj wpis felg';
-  $('#rimModal').classList.add('open');
-}
-function closeRim(){ $('#rimModal').classList.remove('open'); }
-
-
-function getNextRimSetIds(){
-  let maxK=0,maxPara=0;
-  (rims||[]).forEach(r=>{
-    const id=String(r.completeId||'').trim().toUpperCase();
-    const mK=id.match(/^K(\d+)$/);
-    if(mK){const n=parseInt(mK[1],10);if(n>maxK)maxK=n;}
-    const mP=id.match(/^PARA[\s\-_]?(\d+)$/);
-    if(mP){const n=parseInt(mP[1],10);if(n>maxPara)maxPara=n;}
-  });
-  return {
-    lastK:maxK?'K'+maxK:'brak',
-    lastPara:maxPara?'PARA'+maxPara:'brak',
-    nextK:'K'+(maxK+1),
-    nextPara:'PARA'+(maxPara+1)
-  };
-}
-function updateNextRimIdHints(){
-  const info=getNextRimSetIds();
-  const btnK=$('#newRimCompleteId');
-  const btnP=$('#newRimParaId');
-  const hint=$('#rimNextIdInfo');
-  if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
-  if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
-  if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
-}
-$('#newRimCompleteId').addEventListener('click',()=>{
-  const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
-  $('#quickRimCompleteId').value=next;
-  $('#quickRimCompleteId').focus();
 });
-$('#newRimParaId').addEventListener('click',()=>{
-  const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
-  $('#quickRimCompleteId').value=next;
-  $('#quickRimCompleteId').focus();
-});
-async function lookupRimFields(productNumber, prefix){
-  const value=String(productNumber||'').trim();
-  if(!value)return;
-  if(!/^[A-Za-z0-9]{1,7}$/.test(value))return;
-  try{
-    const result=await jsonp({action:'lookupRim',productNumber:value});
-    if(result&&result.found){
-      const styling=$('#'+prefix+'Styling'),size=$('#'+prefix+'Size'),notes=$('#'+prefix+'Notes');
-      if(styling&&!styling.value)styling.value=result.styling||'';
-      if(size&&!size.value)size.value=result.size||'';
-      if(notes&&!notes.value)notes.value=result.notes||'';
-      showAppToast('Dane znalezione w katalogu','info');
-    }
-  }catch(e){console.warn('Lookup katalogu felg:',e);}
-}
-function limitRimOemInput(input){
-  input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
-}
-limitRimOemInput($('#quickRimProduct'));
-limitRimOemInput($('#rimProduct'));
-$('#quickRimProduct').addEventListener('change',()=>lookupRimFields($('#quickRimProduct').value,'quickRim'));
-$('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').value,'rim'));
+$('#quickRimSize')?.addEventListener('input', checkMatchingRimInStock);
+$('#quickRimQuantity')?.addEventListener('input', checkMatchingRimInStock);
 
 async function handleQuickRimSubmit(keepForSecondAxle = false){
   const completeId=$('#quickRimCompleteId').value.trim();
@@ -705,6 +706,23 @@ async function handleQuickRimSubmit(keepForSecondAxle = false){
   try{
     $('#rimSyncStatus').textContent='Zapisywanie wpisu felg…';
     await apiPostRim({action:'addRim',rim});
+
+    if(pendingLinkRimIds.length && completeId){
+      for(const oldId of pendingLinkRimIds){
+        const oldRim = rims.find(x => x.id === oldId);
+        if(oldRim){
+          await apiPostRim({
+            action: 'updateRim',
+            rim: { ...oldRim, completeId, updatedAt: new Date().toISOString() }
+          });
+        }
+      }
+      pendingLinkRimIds = [];
+    }
+
+    const mBox = $('#rimSetMatchSuggestion');
+    if(mBox){ mBox.style.display = 'none'; mBox.innerHTML = ''; }
+
     await syncRimsFromCloud({silent:true});
 
     if(keepForSecondAxle){
@@ -738,7 +756,16 @@ $('#quickRimForm').addEventListener('submit',async function(e){
 $('#saveAndAddSecondAxleBtn').addEventListener('click',async function(){
   await handleQuickRimSubmit(true);
 });
-$('#rimForm').addEventListener('submit',async function(e){
+
+
+$('#quickRimForm').addEventListener('submit',async function(e){
+  e.preventDefault();
+  await handleQuickRimSubmit(false);
+});
+
+$('#saveAndAddSecondAxleBtn').addEventListener('click',async function(){
+  await handleQuickRimSubmit(true);
+});$('#rimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
   if(!existing){showAppToast('Nie znaleziono wpisu felg.','error');return;}
