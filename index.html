@@ -2082,12 +2082,13 @@ document.querySelectorAll('[data-tire-brand]').forEach(btn=>{
     if(brandInp)brandInp.value=btn.dataset.tireBrand;
     if(sizeInp){sizeInp.focus();}
   });
-btn.addEventListener('click',()=>{
-const brandInp=$('#quickBrand');
-const sizeInp=$('#quickSize');
-if(brandInp)brandInp.value=btn.dataset.tireBrand;
-if(sizeInp){sizeInp.focus();}
-});
+document.querySelectorAll('[data-tire-brand]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const brandInp=$('#quickBrand');
+    const sizeInp=$('#quickSize');
+    if(brandInp)brandInp.value=btn.dataset.tireBrand;
+    if(sizeInp){sizeInp.focus();}
+  });
 });
 
 document.querySelectorAll('[data-speed-idx]').forEach(btn=>{
@@ -2102,17 +2103,6 @@ document.querySelectorAll('[data-speed-idx]').forEach(btn=>{
     }
     updateTirePreview();
   });
-btn.addEventListener('click',()=>{
-const tag=btn.dataset.speedIdx;
-document.querySelectorAll('[data-speed-idx]').forEach(b=>b.classList.remove('primary'));
-if(selectedSpeedIdx===tag){
-selectedSpeedIdx='';
-}else{
-selectedSpeedIdx=tag;
-btn.classList.add('primary');
-}
-updateTirePreview();
-});
 });
 
 document.querySelectorAll('[data-homologation]').forEach(btn=>{
@@ -2128,21 +2118,10 @@ document.querySelectorAll('[data-homologation]').forEach(btn=>{
     }
     updateTirePreview();
   });
-btn.addEventListener('click',()=>{
-const tag=btn.dataset.homologation;
-const idx=selectedHomologations.indexOf(tag);
-if(idx>=0){
-selectedHomologations.splice(idx,1);
-btn.classList.remove('primary');
-}else{
-selectedHomologations.push(tag);
-btn.classList.add('primary');
-}
-updateTirePreview();
-});
 });
 
 $('#quickSize')?.addEventListener('input',updateTirePreview);
+
 
 $('#quickTireForm').addEventListener('submit',async function(e){
   e.preventDefault();
@@ -2174,6 +2153,8 @@ $('#quickTireForm').addEventListener('submit',async function(e){
     showAppToast('Zapisano (zostawiono rozmiar)');
   }
   catch(e){showAppToast('Nie udało się zapisać opony: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
+});
+
 e.preventDefault();
 const parsed=parseQuickTireSpec($('#quickSize').value);
 const brand=$('#quickBrand').value.trim();
@@ -2204,28 +2185,6 @@ showAppToast('Zapisano (zostawiono rozmiar)');
 }
 catch(e){showAppToast('Nie udało się zapisać opony: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
 });
-
-$('#restoreFile')?.addEventListener('change',async e=>{
-  const [file]=e.target.files;if(!file)return;e.target.value='';
-  try{
-    const data=JSON.parse(await file.text());
-    if(!data||data.app!=='lokalizator-opon'||!Array.isArray(data.tires))throw new Error('Nieprawidłowy plik kopii.');
-    if(!await showAppConfirm('Przywrócić dane z tej kopii do wspólnej bazy? Obecne dane zostaną zastąpione.',{title:'Przywracanie kopii',confirmText:'Przywróć'}))return;
-    const current=await apiGet();
-    setSyncStatus('Przywracanie kopii…');
-    for(const t of current)await deleteRemote(t.serial);
-    for(const t of data.tires.map(normalizeTire).filter(t=>t.serial))await addRemote(t);
-    if(Array.isArray(data.rims)){
-      const currentRims=await apiGetRims();
-      for(const r of currentRims)await apiPostRim({action:'deleteRim',id:r.id});
-      for(const r of data.rims.map(normalizeRim))await apiPostRim({action:'addRim',rim:r});
-    }
-    await syncFromCloud({allowMigration:false});
-    await syncRimsFromCloud({silent:true});
-    showAppToast('Kopia przywrócona');
-  }catch(err){showAppToast('Nie udało się przywrócić kopii: '+err.message,'error');}
-});
-
 
 updateBackupInfo();
 render();
@@ -2393,3 +2352,4 @@ setInterval(()=>{syncFromCloud({silent:true,allowMigration:false});syncRimsFromC
 <datalist id="rimLocationSuggestions"></datalist>
 </body>
 </html>
+
