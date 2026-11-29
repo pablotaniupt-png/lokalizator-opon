@@ -2052,48 +2052,6 @@ function parseQuickTireSpec(raw){
 
   const autoNote=[dotStr,treadStr].filter(Boolean).join(' • ');
   return {size:s.trim(),autoNote};
-let s=String(raw||'').trim();
-if(!s&&!selectedSpeedIdx&&!selectedHomologations.length)return {size:'',autoNote:''};
-
-let treadStr='';
-s=s.replace(/(?:^|\s)(\d{1,2}[,\.]\d)\s*(?:mm)?(?=\s|$)/i, (_,val)=>{
-const num=parseFloat(val.replace(',','.'));
-if(!isNaN(num)&&num>0&&num<25){
-const min=Math.max(0,num-0.5).toFixed(1).replace('.',',');
-const max=(num+0.5).toFixed(1).replace('.',',');
-const mid=num.toFixed(1).replace('.',',');
-treadStr='Bieżnik: '+mid+' mm ('+min+'–'+max+' mm)';
-return ' ';
-}
-return ' '+val+' ';
-});
-
-s=s.replace(/^(\d{3})(\d{2})(\d{2})(?=\s|$|[A-Za-z*])/, '$1/$2 R$3');
-s=s.replace(/^(\d{3})[\/\-](\d{2})[\/\-]?R?(\d{2})/i, '$1/$2 R$3');
-
-let dotStr='';
-s=s.replace(/(?:^|\s)(20\d{2}|\d{2})\s*$/, (_,yr)=>{
-const fullYear=yr.length===2?'20'+yr:yr;
-dotStr='DOT '+fullYear;
-return '';
-});
-
-s=s.replace(/\s+/g,' ').trim();
-if(selectedSpeedIdx){
-if(/\b\d{2,3}$/.test(s)){
-s=s+selectedSpeedIdx;
-}else if(s){
-s=s+' '+selectedSpeedIdx;
-}else{
-s=selectedSpeedIdx;
-}
-}
-if(selectedHomologations.length){
-s=(s?s+' ':'')+selectedHomologations.join(' ');
-}
-
-const autoNote=[dotStr,treadStr].filter(Boolean).join(' • ');
-return {size:s.trim(),autoNote};
 }
 
 function updateTirePreview(){
