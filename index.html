@@ -157,6 +157,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="field">
 <label>Styling (np. 666)</label>
              <input id="quickRimStyling" inputmode="numeric" placeholder="np. 666 lub 437">
+<input id="quickRimStyling" inputmode="numeric" placeholder="np. 666 lub 437">
 </div>
 </div>
 <div id="quickRimStylingOptions" class="styling-picker" style="display:none"></div>
@@ -167,6 +168,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="field full"><label>Uwagi</label><textarea id="quickRimNotes" rows="2" placeholder="Opcjonalne informacje"></textarea></div>
 </div>
 <div class="actions"><button class="btn" type="button" id="saveAndAddSecondAxleBtn" style="padding:12px 16px;font-weight:700;border-color:#176b5b;color:#176b5b">+ Zapisz i dodaj 2. oś</button>
+<button class="btn primary save-main" type="submit">+ Zapisz felgi</button>
 
 <div class="label" style="text-align:right;margin-top:8px">Wymagane są tylko ilość i lokalizacja. Styling, rozmiar, numer OEM i uwagi są opcjonalne.</div>
 </form>
@@ -244,26 +246,13 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     </div>
   </div>
 </div>
-<div class="modal" id="completeMixModal">
-  <div class="modal-box" style="width:min(540px,100%)">
-    <div class="modal-head">
-      <h3 style="color:#0f5145">★ Powstał pełny komplet mieszany!</h3>
-      <button class="close" id="closeCompleteMixModal" type="button">×</button>
-    </div>
-    <div id="completeMixDetails" style="font-size:14px;line-height:1.55;color:#18212b;margin-bottom:14px"></div>
-    <div class="field">
-      <label>Nowa wspólna lokalizacja całego kompletu <span id="completeMixTargetId" class="badge"></span> *</label>
-      <input id="completeMixNewLocation" list="rimLocationSuggestions" placeholder="np. A1/1/3" required>
-    </div>
-    <div class="actions" style="margin-top:18px">
-      <button type="button" class="btn" id="skipCompleteMixBtn">Później (zostaw osobno)</button>
-      <button type="button" class="btn primary save-main" id="confirmCompleteMixBtn">★ Utwórz komplet</button>
-    </div>
-  </div>
-</div>
+
 <script>
 const SCRIPT_ID = "AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA";
 const API_URL = ["https", "://", "script", ".", "google", ".", "com", "/macros/s/", SCRIPT_ID, "/exec"].join("");
+const API_URL = "https://" +
+"script.google." +
+"com/macros/s/AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA/exec";
 let syncBusy=false;
 const TKEY='lokalizator_opon_tires_v1';
 const RKEY='lokalizator_opon_rims_v1';
@@ -282,11 +271,21 @@ function showAppToast(message='Zapisano',type='success'){
   clearTimeout(appToastTimer);
   const duration=type==='error'?4600:(type==='info'?3300:2200);
   appToastTimer=setTimeout(()=>toast.classList.remove('show'),duration);
+const toast=$('#appToast');if(!toast)return;
+toast.textContent=message;
+toast.classList.remove('success','error','info');
+toast.classList.add(type,'show');
+clearTimeout(appToastTimer);
+const duration=type==='error'?4600:(type==='info'?3300:2200);
+appToastTimer=setTimeout(()=>toast.classList.remove('show'),duration);
 }
 function finishAppConfirm(result){
   const overlay=$('#appConfirm');
   if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}
   if(appConfirmResolver){const resolve=appConfirmResolver;appConfirmResolver=null;resolve(!!result);}
+const overlay=$('#appConfirm');
+if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}
+if(appConfirmResolver){const resolve=appConfirmResolver;appConfirmResolver=null;resolve(!!result);}
 }
 function showAppConfirm(message,options={}){
   const overlay=$('#appConfirm');
@@ -303,6 +302,20 @@ function showAppConfirm(message,options={}){
     appConfirmResolver=resolve;
     $('#appConfirmNo').focus();
   });
+const overlay=$('#appConfirm');
+if(!overlay)return Promise.resolve(false);
+if(appConfirmResolver)finishAppConfirm(false);
+$('#appConfirmTitle').textContent=options.title||'Potwierdź działanie';
+$('#appConfirmMessage').textContent=message;
+const yes=$('#appConfirmYes');
+yes.textContent=options.confirmText||'Potwierdź';
+yes.classList.toggle('danger-confirm',options.danger!==false);
+overlay.classList.add('open');
+overlay.setAttribute('aria-hidden','false');
+return new Promise(resolve=>{
+appConfirmResolver=resolve;
+$('#appConfirmNo').focus();
+});
 }
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2);}
@@ -313,6 +326,12 @@ function esc(s=''){
     .replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;')
     .replace(/'/g,'&#39;');
+return String(s)
+.replace(/&/g,'&amp;')
+.replace(/</g,'&lt;')
+.replace(/>/g,'&gt;')
+.replace(/"/g,'&quot;')
+.replace(/'/g,'&#39;');
 }
 
 function normalizeTire(t){
@@ -327,9 +346,21 @@ function normalizeTire(t){
     createdAt:t.createdAt||new Date().toISOString(),
     updatedAt:t.updatedAt||new Date().toISOString()
   };
+return {
+id:t.id||uid(),
+serial:String(t.serial||'').trim(),
+brand:String(t.brand||'').trim(),
+size:String(t.size||'').trim(),
+status:String(t.status||'Na magazynie'),
+location:String(t.location||'').trim(),
+notes:String(t.notes||'').trim(),
+createdAt:t.createdAt||new Date().toISOString(),
+updatedAt:t.updatedAt||new Date().toISOString()
+};
 }
 function loadLocal(){
   try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
+try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
 }
 function normalizeRim(r){
   return {
@@ -344,9 +375,22 @@ function normalizeRim(r){
     createdAt:r.createdAt||new Date().toISOString(),
     updatedAt:r.updatedAt||new Date().toISOString()
   };
+return {
+id:String(r.id||uid()),
+completeId:String(r.completeId||'').trim(),
+styling:String(r.styling||'').trim(),
+size:String(r.size||'').trim(),
+productNumber:String(r.productNumber||'').trim(),
+quantity:Math.max(0,Math.floor(Number(r.quantity)||0)),
+location:String(r.location||'').trim(),
+notes:String(r.notes||'').trim(),
+createdAt:r.createdAt||new Date().toISOString(),
+updatedAt:r.updatedAt||new Date().toISOString()
+};
 }
 function loadLocalRims(){
   try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
+try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
 }
 
 let tires=loadLocal();
@@ -358,14 +402,22 @@ function setSyncStatus(text,ok=false){
   if(!el)return;
   el.textContent=text;
   el.style.color=ok?'#176b5b':'#66727f';
+const el=$('#syncStatus');
+if(!el)return;
+el.textContent=text;
+el.style.color=ok?'#176b5b':'#66727f';
 }
 function saveLocal(){
   try{localStorage.setItem(TKEY,JSON.stringify(tires));return true;}
   catch(e){showAppToast('Nie udało się zapisać lokalnej kopii danych.','error');return false;}
+try{localStorage.setItem(TKEY,JSON.stringify(tires));return true;}
+catch(e){showAppToast('Nie udało się zapisać lokalnej kopii danych.','error');return false;}
 }
 function saveRimsLocal(){
   try{localStorage.setItem(RKEY,JSON.stringify(rims));return true;}
   catch(e){showAppToast('Nie udało się zapisać lokalnej kopii felg.','error');return false;}
+try{localStorage.setItem(RKEY,JSON.stringify(rims));return true;}
+catch(e){showAppToast('Nie udało się zapisać lokalnej kopii felg.','error');return false;}
 }
 function makeBackupObject(){return {app:'lokalizator-opon',name:'Lokalizator opon i felg',version:2,createdAt:new Date().toISOString(),tires:tires,rims:rims};}
 function saveInternalBackup(){try{localStorage.setItem(BACKUP_KEY,JSON.stringify(makeBackupObject()));updateBackupInfo();}catch(e){}}
@@ -376,12 +428,22 @@ function updateBackupInfo(){
     if(raw){const d=new Date(JSON.parse(raw).createdAt);box.textContent='Ostatnia lokalna kopia: '+d.toLocaleString('pl-PL')+'.';}
     else box.textContent='Lokalna kopia nie została jeszcze utworzona.';
   }catch(e){box.textContent='';}
+const box=$('#backupInfo'); if(!box)return;
+try{
+const raw=localStorage.getItem(BACKUP_KEY);
+if(raw){const d=new Date(JSON.parse(raw).createdAt);box.textContent='Ostatnia lokalna kopia: '+d.toLocaleString('pl-PL')+'.';}
+else box.textContent='Lokalna kopia nie została jeszcze utworzona.';
+}catch(e){box.textContent='';}
 }
 function downloadBackup(){
   const blob=new Blob([JSON.stringify(makeBackupObject(),null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='lokalizator-opon-backup-'+new Date().toISOString().slice(0,10)+'.json';
   document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);saveInternalBackup();
+const blob=new Blob([JSON.stringify(makeBackupObject(),null,2)],{type:'application/json'});
+const url=URL.createObjectURL(blob),a=document.createElement('a');
+a.href=url;a.download='lokalizator-opon-backup-'+new Date().toISOString().slice(0,10)+'.json';
+document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);saveInternalBackup();
 }
 
 function jsonp(params, timeout=15000){
@@ -397,12 +459,27 @@ function jsonp(params, timeout=15000){
     script.src=API_URL+'?'+query.toString();
     document.head.appendChild(script);
   });
+return new Promise((resolve,reject)=>{
+const callback='__lokalizatorOpon_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
+const script=document.createElement('script');
+let finished=false;
+const cleanup=()=>{delete window[callback];script.remove();clearTimeout(timer);};
+const timer=setTimeout(()=>{if(finished)return;finished=true;cleanup();reject(new Error('Przekroczono czas połączenia z Google Sheets.'));},timeout);
+window[callback]=(data)=>{if(finished)return;finished=true;cleanup();resolve(data);};
+script.onerror=()=>{if(finished)return;finished=true;cleanup();reject(new Error('Nie udało się połączyć z Google Sheets.'));};
+const query=new URLSearchParams({...params,callback,ts:String(Date.now())});
+script.src=API_URL+'?'+query.toString();
+document.head.appendChild(script);
+});
 }
 
 async function apiGet(){
   const data=await jsonp({action:'get'});
   if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy.');
   return data.map(normalizeTire).filter(t=>t.serial);
+const data=await jsonp({action:'get'});
+if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy.');
+return data.map(normalizeTire).filter(t=>t.serial);
 }
 async function apiPost(payload){
   const params={action:payload.action||''};
@@ -418,12 +495,28 @@ async function apiPost(payload){
   const data=await jsonp(params);
   if(!data || !data.success)throw new Error(data?.error||'Błąd operacji.');
   return data;
+const params={action:payload.action||''};
+if(payload.tire){
+params.serial=String(payload.tire.serial||'');
+params.brand=String(payload.tire.brand||'');
+params.size=String(payload.tire.size||'');
+params.location=String(payload.tire.location||'');
+params.status=String(payload.tire.status||'');
+params.notes=String(payload.tire.notes||'');
+}
+if(payload.serial)params.serial=String(payload.serial);
+const data=await jsonp(params);
+if(!data || !data.success)throw new Error(data?.error||'Błąd operacji.');
+return data;
 }
 
 async function apiGetRims(){
   const data=await jsonp({action:'getRims'});
   if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy felg.');
   return data.map(normalizeRim).filter(r=>r.id&&r.location);
+const data=await jsonp({action:'getRims'});
+if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy felg.');
+return data.map(normalizeRim).filter(r=>r.id&&r.location);
 }
 async function apiPostRim(payload){
   const params={action:payload.action||''};
@@ -441,6 +534,21 @@ async function apiPostRim(payload){
   const data=await jsonp(params);
   if(!data||!data.success)throw new Error(data?.error||'Błąd operacji na felgach.');
   return data;
+const params={action:payload.action||''};
+if(payload.rim){
+params.id=String(payload.rim.id||'');
+params.completeId=String(payload.rim.completeId||'');
+params.styling=String(payload.rim.styling||'');
+params.size=String(payload.rim.size||'');
+params.productNumber=String(payload.rim.productNumber||'');
+params.quantity=String(payload.rim.quantity||'');
+params.location=String(payload.rim.location||'');
+params.notes=String(payload.rim.notes||'');
+}
+if(payload.id)params.id=String(payload.id);
+const data=await jsonp(params);
+if(!data||!data.success)throw new Error(data?.error||'Błąd operacji na felgach.');
+return data;
 }
 async function syncRimsFromCloud(options={}){
   if(rimSyncBusy)return;
@@ -461,6 +569,24 @@ async function syncRimsFromCloud(options={}){
     if(status){status.textContent='Brak połączenia z bazą felg. Pokazuję ostatnią lokalną kopię.';status.style.color='var(--muted)';}
     return false;
   }finally{rimSyncBusy=false;}
+if(rimSyncBusy)return;
+rimSyncBusy=true;
+const status=$('#rimSyncStatus');
+if(status&&!options.silent)status.textContent='Pobieranie felg z Google Sheets…';
+try{
+const remote=await apiGetRims();
+rims=remote;
+saveRimsLocal();
+saveInternalBackup();
+renderRims();
+if(status){status.textContent='Połączono ze wspólną bazą felg • '+rims.length+' wpisów';status.style.color='var(--accent)';}
+return true;
+}catch(e){
+console.error(e);
+renderRims();
+if(status){status.textContent='Brak połączenia z bazą felg. Pokazuję ostatnią lokalną kopię.';status.style.color='var(--muted)';}
+return false;
+}finally{rimSyncBusy=false;}
 }
 
 async function syncFromCloud(options={}){
@@ -484,6 +610,26 @@ async function syncFromCloud(options={}){
     render();
     setSyncStatus('Brak połączenia z Google Sheets. Pokazuję ostatnią lokalną kopię.');
   }finally{syncBusy=false;}
+if(syncBusy)return;
+syncBusy=true;
+if(!options.silent)setSyncStatus('Pobieranie danych z Google Sheets…');
+try{
+const remote=await apiGet();
+if(remote.length===0 && tires.length>0 && options.allowMigration!==false){
+setSyncStatus('Wspólna baza jest pusta. Przenoszę dane z tego urządzenia…');
+for(const t of tires)await apiPost({action:'add',tire:t});
+const migrated=await apiGet();
+tires=migrated;saveLocal();saveInternalBackup();render();
+setSyncStatus('Połączono. Dane zostały przeniesione do wspólnej bazy.',true);
+return;
+}
+tires=remote;saveLocal();saveInternalBackup();render();
+setSyncStatus('Połączono z Google Sheets • '+tires.length+' opon • synchronizacja co 60 s',true);
+}catch(e){
+console.error(e);
+render();
+setSyncStatus('Brak połączenia z Google Sheets. Pokazuję ostatnią lokalną kopię.');
+}finally{syncBusy=false;}
 }
 
 async function addRemote(tire){await apiPost({action:'add',tire});}
@@ -512,6 +658,24 @@ function render(){
   $('#tireRows').innerHTML=rows.length?rows.map(t=>`<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${esc(t.location)}</td><td><span class="badge">${esc(t.status)}</span></td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
   const dl=$('#locationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
+const locs=locations();
+const selectedLocation=$('#filterLocation').value;
+const selectedStatus=$('#filterStatus').value;
+$('#statTotal').textContent=tires.length;
+$('#statStock').textContent=tires.filter(t=>t.status==='Na magazynie').length;
+$('#statLocations').textContent=locs.length;
+$('#statRecent').textContent=tires.filter(t=>Date.now()-new Date(t.createdAt).getTime()<7*864e5).length;
+$('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
+if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
+if([...$('#filterStatus').options].some(o=>o.value===selectedStatus))$('#filterStatus').value=selectedStatus;
+const q=$('#search').value.trim().toLowerCase(),fl=$('#filterLocation').value,fs=$('#filterStatus').value;
+const rows=tires.filter(t=>{
+const text=[t.serial,t.brand,t.size,t.location,t.notes].join(' ').toLowerCase();
+return(!q||text.includes(q))&&(!fl||t.location===fl)&&(!fs||t.status===fs);
+});
+$('#tireRows').innerHTML=rows.length?rows.map(t=>`<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${esc(t.location)}</td><td><span class="badge">${esc(t.status)}</span></td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
+const dl=$('#locationSuggestions');
+if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
 }
 
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
@@ -553,6 +717,42 @@ function renderRims(){
   const dl=$('#rimLocationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
   updateNextRimIdHints();
+const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),searchEl=$('#rimSearch');
+if(!rowsEl||!filterEl||!searchEl)return;
+const locs=rimLocations(),selected=filterEl.value;
+filterEl.innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
+if(locs.includes(selected))filterEl.value=selected;
+const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value;
+
+const filtered=rims.filter(r=>{
+if(loc && r.location!==loc) return false;
+if(!rawQ) return true;
+
+const stDigits=String(r.styling||'').replace(/\D/g,'');
+const oemClean=String(r.productNumber||'').toLowerCase().trim();
+
+const explicitSt=rawQ.match(/^(?:styling|st)\s*(\d+)/i);
+if(explicitSt){
+const [, targetDigits]=explicitSt;
+return stDigits===targetDigits;
+}
+
+if(/^\d{1,4}$/.test(rawQ)){
+return stDigits===rawQ;
+}
+
+if(/^[a-z0-9]{5,7}$/i.test(rawQ)){
+return oemClean.includes(rawQ);
+}
+
+const hay=[r.completeId,r.styling,r.size,r.productNumber,r.location,r.notes].join(' ').toLowerCase();
+return hay.includes(rawQ);
+});
+
+rowsEl.innerHTML=filtered.length?filtered.map(r=>`<tr><td>${esc(r.completeId||'—')}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
+const dl=$('#rimLocationSuggestions');
+if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
+updateNextRimIdHints();
 }
 function openRim(id){
   const r=rims.find(x=>x.id===id);if(!r)return;
@@ -568,6 +768,19 @@ function openRim(id){
   if(optBox){optBox.style.display='none';optBox.innerHTML='';}
   $('#rimModalTitle').textContent='Edytuj wpis felg';
   $('#rimModal').classList.add('open');
+const r=rims.find(x=>x.id===id);if(!r)return;
+$('#editRimId').value=r.id;
+$('#rimCompleteId').value=r.completeId||'';
+$('#rimStyling').value=r.styling;
+$('#rimSize').value=r.size||'';
+$('#rimProduct').value=r.productNumber;
+$('#rimQuantity').value=r.quantity;
+$('#rimLocation').value=r.location;
+$('#rimNotes').value=r.notes;
+const optBox=$('#rimStylingOptions');
+if(optBox){optBox.style.display='none';optBox.innerHTML='';}
+$('#rimModalTitle').textContent='Edytuj wpis felg';
+$('#rimModal').classList.add('open');
 }
 function closeRim(){ $('#rimModal').classList.remove('open'); }
 
@@ -586,6 +799,20 @@ function getNextRimSetIds(){
     nextK:'K'+(maxK+1),
     nextPara:'PARA'+(maxPara+1)
   };
+let maxK=0,maxPara=0;
+(rims||[]).forEach(r=>{
+const id=String(r.completeId||'').trim().toUpperCase();
+const mK=id.match(/^K(\d+)$/);
+if(mK){const [, numStr]=mK;const n=parseInt(numStr,10);if(n>maxK)maxK=n;}
+const mP=id.match(/^PARA[\s\-_]?(\d+)$/);
+if(mP){const [, numStr]=mP;const n=parseInt(numStr,10);if(n>maxPara)maxPara=n;}
+});
+return {
+lastK:maxK?'K'+maxK:'brak',
+lastPara:maxPara?'PARA'+maxPara:'brak',
+nextK:'K'+(maxK+1),
+nextPara:'PARA'+(maxPara+1)
+};
 }
 
 function updateNextRimIdHints(){
@@ -596,17 +823,30 @@ function updateNextRimIdHints(){
   if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
   if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
   if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
+const info=getNextRimSetIds();
+const btnK=$('#newRimCompleteId');
+const btnP=$('#newRimParaId');
+const hint=$('#rimNextIdInfo');
+if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
+if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
+if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
 }
 
 $('#newRimCompleteId')?.addEventListener('click',()=>{
   const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
   $('#quickRimCompleteId').value=next;
   $('#quickRimCompleteId').focus();
+const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
+$('#quickRimCompleteId').value=next;
+$('#quickRimCompleteId').focus();
 });
 $('#newRimParaId')?.addEventListener('click',()=>{
   const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
   $('#quickRimCompleteId').value=next;
   $('#quickRimCompleteId').focus();
+const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
+$('#quickRimCompleteId').value=next;
+$('#quickRimCompleteId').focus();
 });
 
 function checkMatchingRimInStock(){
@@ -680,6 +920,76 @@ function checkMatchingRimInStock(){
     pendingLinkRimIds=[match.id];
     box.innerHTML=`<span style="color:#176b5b;font-weight:700">✓ Połączono osie! Przy zapisie obie pozycje otrzymają ID: ${esc(targetCid)}.</span>`;
   });
+const box=$('#rimSetMatchSuggestion');
+if(!box)return;
+pendingLinkRimIds=[];
+
+const stDigits=String($('#quickRimStyling')?.value||'').replace(/\D/g,'');
+const size=String($('#quickRimSize')?.value||'').trim().toLowerCase();
+const notes=String($('#quickRimNotes')?.value||'').trim().toLowerCase();
+const fullSpecNew=(size+' '+notes).trim();
+const qtyNew=Math.max(1,Number($('#quickRimQuantity')?.value)||1);
+
+if(!stDigits||!fullSpecNew){
+box.style.display='none';
+box.innerHTML='';
+return;
+}
+
+const candidates=(rims||[]).filter(r=>{
+const rSt=String(r.styling||'').replace(/\D/g,'');
+if(!rSt||rSt!==stDigits)return false;
+
+const rFullSpec=(String(r.size||'')+' '+String(r.notes||'')).trim().toLowerCase();
+if(!rFullSpec||rFullSpec===fullSpecNew)return false;
+
+const cid=String(r.completeId||'').trim().toUpperCase();
+if(!cid)return true;
+const groupTotal=rims
+.filter(x=>String(x.completeId||'').trim().toUpperCase()===cid)
+.reduce((sum,x)=>sum+(Number(x.quantity)||0),0);
+return groupTotal<4;
+});
+
+if(!candidates.length){
+box.style.display='none';
+box.innerHTML='';
+return;
+}
+
+candidates.sort((a,b)=>{
+const diffA=Math.abs((Number(a.quantity)||0)+qtyNew-4);
+const diffB=Math.abs((Number(b.quantity)||0)+qtyNew-4);
+return diffA-diffB;
+});
+
+const [match]=candidates;
+const totalQty=(Number(match.quantity)||0)+qtyNew;
+const existingCid=String(match.completeId||'').trim();
+const hasExistingK=Boolean(existingCid&&/^K\d+$/i.test(existingCid));
+const ids=getNextRimSetIds();
+const targetCid=hasExistingK?existingCid:ids.nextK;
+
+const titleText=hasExistingK
+?`Wykryto drugą oś w niepełnym komplecie <b>${esc(existingCid)}</b>:`
+:`Wykryto brakującą drugą oś do kompletu mieszanego na magazynie:`;
+const btnLabel=hasExistingK
+?`+ Dołącz 2. oś do ${esc(existingCid)} (razem ${totalQty} szt.)`
+:`★ Połącz w komplet mieszany ${esc(targetCid)} (razem ${totalQty} szt.)`;
+
+box.innerHTML=`
+   <div style="color:#0f5145;margin-bottom:6px">${titleText}<br>
+     <span style="color:#344054"><b>${match.quantity} szt.</b> • St. ${esc(match.styling||'—')} • ${esc(match.notes||match.size)} • Regał: <b>${esc(match.location)}</b></span>
+   </div>
+   <button type="button" class="btn primary" id="applyRimSetMatchBtn" style="padding:7px 12px;font-size:13px">${btnLabel}</button>
+ `;
+box.style.display='block';
+
+$('#applyRimSetMatchBtn').addEventListener('click',()=>{
+$('#quickRimCompleteId').value=targetCid;
+pendingLinkRimIds=[match.id];
+box.innerHTML=`<span style="color:#176b5b;font-weight:700">✓ Połączono osie! Przy zapisie obie pozycje otrzymają ID: ${esc(targetCid)}.</span>`;
+});
 }
 
 async function lookupRimFields(productNumber, prefix){
@@ -699,6 +1009,22 @@ async function lookupRimFields(productNumber, prefix){
       showAppToast('Dane pobrane z katalogu po numerze OEM','info');
     }
   }catch(e){console.warn('Lookup katalogu felg:',e);}
+const value=String(productNumber||'').trim();
+if(!value)return;
+if(!/^[A-Za-z0-9]{1,7}$/.test(value))return;
+try{
+const result=await jsonp({action:'lookupRim',productNumber:value});
+if(result&&result.found){
+const styling=$('#'+prefix+'Styling'),size=$('#'+prefix+'Size'),notes=$('#'+prefix+'Notes');
+if(styling)styling.value=result.styling||'';
+if(size)size.value=result.size||'';
+if(notes)notes.value=result.notes||'';
+const box=$('#'+prefix+'StylingOptions');
+if(box){box.style.display='none';box.innerHTML='';}
+if(prefix==='quickRim')checkMatchingRimInStock();
+showAppToast('Dane pobrane z katalogu po numerze OEM','info');
+}
+}catch(e){console.warn('Lookup katalogu felg:',e);}
 }
 
 let stylingLookupTimer=null;
@@ -746,10 +1072,54 @@ async function lookupRimByStyling(stylingVal, prefix){
       });
     });
   }catch(e){console.warn('Lookup po Stylingu:',e);}
+const box=$('#'+prefix+'StylingOptions');
+const q=String(stylingVal||'').trim();
+if(!q){
+if(box){box.style.display='none';box.innerHTML='';}
+return;
+}
+try{
+const res=await jsonp({action:'lookupByStyling',styling:q});
+const matches=(res&&Array.isArray(res.matches))?res.matches:[];
+if(!box)return;
+if(!matches.length){
+box.style.display='none';
+box.innerHTML='';
+return;
+}
+box.innerHTML=`<div class="label" style="font-size:12px;font-weight:700;color:#0f5145">Wybierz wariant z katalogu (${matches.length}):</div>`+
+matches.map((m,idx)=>`
+       <button type="button" class="styling-option" data-pick-idx="${idx}">
+         <div>
+           <strong>OEM: ${esc(m.productNumber||'brak')}</strong> • <span>Styling ${esc(m.styling)}</span><br>
+           <span><b>${esc(m.size||'brak rozmiaru')}</b> ${m.notes?'— '+esc(m.notes):''}</span>
+         </div>
+         <span class="badge">Wybierz →</span>
+       </button>
+     `).join('');
+box.style.display='flex';
+
+box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
+btn.addEventListener('click',()=>{
+const picked=matches[Number(btn.dataset.pickIdx)];
+if(!picked)return;
+const oemInp=$('#'+prefix+'Product'),stInp=$('#'+prefix+'Styling'),sizeInp=$('#'+prefix+'Size'),notesInp=$('#'+prefix+'Notes');
+if(oemInp)oemInp.value=picked.productNumber||'';
+if(stInp)stInp.value=picked.styling||'';
+if(sizeInp)sizeInp.value=picked.size||'';
+if(notesInp)notesInp.value=picked.notes||'';
+box.style.display='none';
+box.innerHTML='';
+if(prefix==='quickRim')checkMatchingRimInStock();
+showAppToast('Uzupełniono wariant OEM '+picked.productNumber,'info');
+});
+});
+}catch(e){console.warn('Lookup po Stylingu:',e);}
 }
 
 function limitRimOemInput(input){
   input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
+input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
 }
 limitRimOemInput($('#quickRimProduct'));
 limitRimOemInput($('#rimProduct'));
@@ -760,10 +1130,15 @@ $('#quickRimStyling').addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
   checkMatchingRimInStock();
+clearTimeout(stylingLookupTimer);
+stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
+checkMatchingRimInStock();
 });
 $('#rimStyling').addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
+clearTimeout(stylingLookupTimer);
+stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
 });
 $('#quickRimSize')?.addEventListener('input',checkMatchingRimInStock);
 $('#quickRimNotes')?.addEventListener('input',checkMatchingRimInStock);
@@ -842,16 +1217,64 @@ async function handleQuickRimSubmit(keepForSecondAxle=false){
     showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');
     $('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';
   }
+const completeId=$('#quickRimCompleteId').value.trim();
+const styling=$('#quickRimStyling').value.trim();
+const size=$('#quickRimSize').value.trim();
+const productNumber=$('#quickRimProduct').value.trim();
+const quantity=Number($('#quickRimQuantity').value);
+const location=$('#quickRimLocation').value.trim();
+const notes=$('#quickRimNotes').value.trim();
+
+if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){
+showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');
+return;
+}
+if(!location||!Number.isInteger(quantity)||quantity<1){
+showAppToast('Uzupełnij ilość i lokalizację.','error');
+return;
 }
 
 $('#quickRimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   await handleQuickRimSubmit(false);
+const rim=normalizeRim({
+id:uid(),
+completeId,
+styling,
+size,
+productNumber,
+quantity,
+location,
+notes,
+createdAt:new Date().toISOString(),
+updatedAt:new Date().toISOString()
 });
 
 $('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
   await handleQuickRimSubmit(true);
+try{
+$('#rimSyncStatus').textContent='Zapisywanie wpisu felg…';
+await apiPostRim({action:'addRim',rim});
+
+if(pendingLinkRimIds.length&&completeId){
+for(const oldId of pendingLinkRimIds){
+const oldRim=rims.find(x=>x.id===oldId);
+if(oldRim){
+await apiPostRim({
+action:'updateRim',
+rim:{...oldRim,completeId,updatedAt:new Date().toISOString()}
 });
+function checkMatchingRimInStock(){
+  const box = $('#rimSetMatchSuggestion');
+  if(box){ box.style.display = 'none'; box.innerHTML = ''; }
+}
+}
+pendingLinkRimIds=[];
+}
+
+const mBox=$('#rimSetMatchSuggestion');
+if(mBox){mBox.style.display='none';mBox.innerHTML='';}
+
 let pendingMixCompletePlan = null;
 
 function checkAndPromptMixedComplete(savedRim){
@@ -918,6 +1341,29 @@ function checkAndPromptMixedComplete(savedRim){
   locInput.value = suggestedLoc;
   confirmBtn.textContent = `★ Utwórz komplet ${nextK}`;
   modal.classList.add('open');
+await syncRimsFromCloud({silent:true});
+
+if(keepForSecondAxle){
+$('#quickRimProduct').value='';
+$('#quickRimSize').value='';
+$('#quickRimNotes').value='';
+showAppToast('Zapisano 1. oś! Wybierz wariant dla 2. osi.','info');
+if(styling){
+await lookupRimByStyling(styling,'quickRim');
+}else{
+$('#quickRimProduct').focus();
+}
+}else{
+$('#quickRimForm').reset();
+$('#quickRimQuantity').value='1';
+const box=$('#quickRimStylingOptions');
+if(box){box.style.display='none';box.innerHTML='';}
+showAppToast('Zapisano');
+}
+}catch(err){
+showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');
+$('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';
+}
 }
 
 $('#closeCompleteMixModal')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
@@ -995,7 +1441,6 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   } finally {
     btn.disabled = false;
   }
-});
 });$('#rimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
@@ -1006,6 +1451,25 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   const updated=normalizeRim({...existing,completeId,styling,size,productNumber,quantity,location,notes:$('#rimNotes').value.trim(),updatedAt:new Date().toISOString()});
   try{await apiPostRim({action:'updateRim',rim:updated});closeRim();await syncRimsFromCloud({silent:true});showAppToast('Zapisano');}
   catch(err){showAppToast('Nie udało się zapisać zmian: '+err.message,'error');}
+$('#quickRimForm').addEventListener('submit',async function(e){
+e.preventDefault();
+await handleQuickRimSubmit(false);
+});
+
+$('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
+await handleQuickRimSubmit(true);
+});
+
+$('#rimForm').addEventListener('submit',async function(e){
+e.preventDefault();
+const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
+if(!existing){showAppToast('Nie znaleziono wpisu felg.','error');return;}
+const quantity=Number($('#rimQuantity').value),completeId=$('#rimCompleteId').value.trim(),styling=$('#rimStyling').value.trim(),size=$('#rimSize').value.trim(),productNumber=$('#rimProduct').value.trim(),location=$('#rimLocation').value.trim();
+if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');return;}
+if(!location||!Number.isInteger(quantity)||quantity<1){showAppToast('Uzupełnij ilość i lokalizację.','error');return;}
+const updated=normalizeRim({...existing,completeId,styling,size,productNumber,quantity,location,notes:$('#rimNotes').value.trim(),updatedAt:new Date().toISOString()});
+try{await apiPostRim({action:'updateRim',rim:updated});closeRim();await syncRimsFromCloud({silent:true});showAppToast('Zapisano');}
+catch(err){showAppToast('Nie udało się zapisać zmian: '+err.message,'error');}
 });
 
 $('#rimRows').addEventListener('click',async function(e){
@@ -1041,11 +1505,46 @@ $('#rimRows').addEventListener('click',async function(e){
   }finally{
     del.disabled=false;
   }
+const edit=e.target.closest('[data-rim-edit]');
+const del=e.target.closest('[data-rim-delete]');
+if(edit){openRim(edit.dataset.rimEdit);return;}
+if(!del)return;
+
+const r=rims.find(x=>x.id===del.dataset.rimDelete);
+if(!r)return;
+const details=[
+r.completeId?'ID kompletu: '+r.completeId:'',
+r.styling?'Styling: '+r.styling:'',
+r.size?'Rozmiar: '+r.size:'',
+r.productNumber?'Numer OEM: '+r.productNumber:'',
+'Lokalizacja: '+(r.location||'—'),
+'Ilość: '+r.quantity
+].filter(Boolean).join('\n');
+
+const confirmed=await showAppConfirm(
+'Czy na pewno chcesz usunąć ten wpis z bazy? Tej operacji nie można cofnąć.\n\n'+details,
+{title:'Potwierdź usunięcie wpisu felg',confirmText:'Tak, usuń',danger:true}
+);
+if(!confirmed)return;
+
+del.disabled=true;
+try{
+await apiPostRim({action:'deleteRim',id:r.id});
+await syncRimsFromCloud({silent:true});
+showAppToast('Wpis felg został usunięty.');
+}catch(err){
+showAppToast('Nie udało się usunąć wpisu felg: '+err.message,'error');
+}finally{
+del.disabled=false;
+}
 });
 function openTire(id=''){
   const t=tires.find(x=>x.id===id);$('#editId').value=id;$('#modalTitle').textContent=t?'Edytuj oponę':'Dodaj oponę';
   $('#serial').value=t?.serial||'';$('#brand').value=t?.brand||'';$('#size').value=t?.size||'';$('#status').value=t?.status||'Na magazynie';$('#location').value=t?.location||'';$('#notes').value=t?.notes||'';
   $('#serial').disabled=!!t;$('#modal').classList.add('open');
+const t=tires.find(x=>x.id===id);$('#editId').value=id;$('#modalTitle').textContent=t?'Edytuj oponę':'Dodaj oponę';
+$('#serial').value=t?.serial||'';$('#brand').value=t?.brand||'';$('#size').value=t?.size||'';$('#status').value=t?.status||'Na magazynie';$('#location').value=t?.location||'';$('#notes').value=t?.notes||'';
+$('#serial').disabled=!!t;$('#modal').classList.add('open');
 }
 function closeTire(){$('#modal').classList.remove('open');$('#serial').disabled=false;}
 
@@ -1095,6 +1594,48 @@ function parseQuickTireSpec(raw){
 
   const autoNote=[dotStr,treadStr].filter(Boolean).join(' • ');
   return {size:s.trim(),autoNote};
+let s=String(raw||'').trim();
+if(!s&&!selectedSpeedIdx&&!selectedHomologations.length)return {size:'',autoNote:''};
+
+let treadStr='';
+s=s.replace(/(?:^|\s)(\d{1,2}[,\.]\d)\s*(?:mm)?(?=\s|$)/i, (_,val)=>{
+const num=parseFloat(val.replace(',','.'));
+if(!isNaN(num)&&num>0&&num<25){
+const min=Math.max(0,num-0.5).toFixed(1).replace('.',',');
+const max=(num+0.5).toFixed(1).replace('.',',');
+const mid=num.toFixed(1).replace('.',',');
+treadStr='Bieżnik: '+mid+' mm ('+min+'–'+max+' mm)';
+return ' ';
+}
+return ' '+val+' ';
+});
+
+s=s.replace(/^(\d{3})(\d{2})(\d{2})(?=\s|$|[A-Za-z*])/, '$1/$2 R$3');
+s=s.replace(/^(\d{3})[\/\-](\d{2})[\/\-]?R?(\d{2})/i, '$1/$2 R$3');
+
+let dotStr='';
+s=s.replace(/(?:^|\s)(20\d{2}|\d{2})\s*$/, (_,yr)=>{
+const fullYear=yr.length===2?'20'+yr:yr;
+dotStr='DOT '+fullYear;
+return '';
+});
+
+s=s.replace(/\s+/g,' ').trim();
+if(selectedSpeedIdx){
+if(/\b\d{2,3}$/.test(s)){
+s=s+selectedSpeedIdx;
+}else if(s){
+s=s+' '+selectedSpeedIdx;
+}else{
+s=selectedSpeedIdx;
+}
+}
+if(selectedHomologations.length){
+s=(s?s+' ':'')+selectedHomologations.join(' ');
+}
+
+const autoNote=[dotStr,treadStr].filter(Boolean).join(' • ');
+return {size:s.trim(),autoNote};
 }
 
 function updateTirePreview(){
@@ -1103,6 +1644,11 @@ function updateTirePreview(){
   if(!prev)return;
   if(!parsed.size&&!parsed.autoNote){prev.textContent='';return;}
   prev.textContent='Podgląd: '+(parsed.size||'—')+(parsed.autoNote?' | '+parsed.autoNote:'');
+const parsed=parseQuickTireSpec($('#quickSize')?.value||'');
+const prev=$('#quickTirePreview');
+if(!prev)return;
+if(!parsed.size&&!parsed.autoNote){prev.textContent='';return;}
+prev.textContent='Podgląd: '+(parsed.size||'—')+(parsed.autoNote?' | '+parsed.autoNote:'');
 }
 
 function resetQuickTireAll(){
@@ -1113,6 +1659,13 @@ function resetQuickTireAll(){
   document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
   if($('#quickTirePreview'))$('#quickTirePreview').textContent='';
   $('#quickBrand')?.focus();
+const form=$('#quickTireForm');
+if(form)form.reset();
+selectedSpeedIdx='';
+selectedHomologations=[];
+document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
+if($('#quickTirePreview'))$('#quickTirePreview').textContent='';
+$('#quickBrand')?.focus();
 }
 
 $('#resetQuickTireBtn')?.addEventListener('click',resetQuickTireAll);
@@ -1124,6 +1677,12 @@ document.querySelectorAll('[data-tire-brand]').forEach(btn=>{
     if(brandInp)brandInp.value=btn.dataset.tireBrand;
     if(sizeInp){sizeInp.focus();}
   });
+btn.addEventListener('click',()=>{
+const brandInp=$('#quickBrand');
+const sizeInp=$('#quickSize');
+if(brandInp)brandInp.value=btn.dataset.tireBrand;
+if(sizeInp){sizeInp.focus();}
+});
 });
 
 document.querySelectorAll('[data-speed-idx]').forEach(btn=>{
@@ -1138,6 +1697,17 @@ document.querySelectorAll('[data-speed-idx]').forEach(btn=>{
     }
     updateTirePreview();
   });
+btn.addEventListener('click',()=>{
+const tag=btn.dataset.speedIdx;
+document.querySelectorAll('[data-speed-idx]').forEach(b=>b.classList.remove('primary'));
+if(selectedSpeedIdx===tag){
+selectedSpeedIdx='';
+}else{
+selectedSpeedIdx=tag;
+btn.classList.add('primary');
+}
+updateTirePreview();
+});
 });
 
 document.querySelectorAll('[data-homologation]').forEach(btn=>{
@@ -1153,6 +1723,18 @@ document.querySelectorAll('[data-homologation]').forEach(btn=>{
     }
     updateTirePreview();
   });
+btn.addEventListener('click',()=>{
+const tag=btn.dataset.homologation;
+const idx=selectedHomologations.indexOf(tag);
+if(idx>=0){
+selectedHomologations.splice(idx,1);
+btn.classList.remove('primary');
+}else{
+selectedHomologations.push(tag);
+btn.classList.add('primary');
+}
+updateTirePreview();
+});
 });
 
 $('#quickSize')?.addEventListener('input',updateTirePreview);
@@ -1187,6 +1769,35 @@ $('#quickTireForm').addEventListener('submit',async function(e){
     showAppToast('Zapisano (zostawiono rozmiar)');
   }
   catch(e){showAppToast('Nie udało się zapisać opony: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
+e.preventDefault();
+const parsed=parseQuickTireSpec($('#quickSize').value);
+const brand=$('#quickBrand').value.trim();
+if(!brand&&!parsed.size){showAppToast('Wybierz markę lub wpisz rozmiar opony.','error');return;}
+
+const autoSerial='OP-'+Date.now().toString().slice(-6)+Math.floor(10+Math.random()*89);
+const manualNotes=$('#quickNotes').value.trim();
+const fullNotes=[parsed.autoNote,manualNotes].filter(Boolean).join(' • ');
+
+const baseSizeMatch=parsed.size.match(/^(\d{3}\/\d{2}\s+R\d{2})/i);
+const [matchedBase]=baseSizeMatch||[];
+const keptBaseSize=matchedBase?matchedBase+' ':'';
+
+const tire=normalizeTire({id:uid(),serial:autoSerial,brand,size:parsed.size,status:'Na magazynie',location:'Magazyn',notes:fullNotes,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+try{
+setSyncStatus('Zapisywanie opony…');
+await addRemote(tire);
+selectedSpeedIdx='';
+selectedHomologations=[];
+document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
+$('#quickBrand').value='';
+$('#quickSize').value=keptBaseSize;
+$('#quickNotes').value='';
+updateTirePreview();
+$('#quickBrand').focus();
+await syncFromCloud({allowMigration:false});
+showAppToast('Zapisano (zostawiono rozmiar)');
+}
+catch(e){showAppToast('Nie udało się zapisać opony: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
 });
 
 $('#tireForm').addEventListener('submit',async function(e){
@@ -1195,11 +1806,19 @@ $('#tireForm').addEventListener('submit',async function(e){
   const updated={...t,brand:$('#brand').value.trim(),size:$('#size').value.trim(),status:$('#status').value,location,notes:$('#notes').value.trim(),updatedAt:new Date().toISOString()};
   try{setSyncStatus('Zapisywanie zmian…');await updateRemote(updated);closeTire();await syncFromCloud({allowMigration:false});showAppToast('Zapisano');}
   catch(e){showAppToast('Nie udało się zapisać zmian: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
+e.preventDefault();const id=$('#editId').value,t=tires.find(x=>x.id===id),location=$('#location').value.trim();
+if(!t){showAppToast('Nie znaleziono opony.','error');return;}if(!location){showAppToast('Lokalizacja jest wymagana.','error');return;}
+const updated={...t,brand:$('#brand').value.trim(),size:$('#size').value.trim(),status:$('#status').value,location,notes:$('#notes').value.trim(),updatedAt:new Date().toISOString()};
+try{setSyncStatus('Zapisywanie zmian…');await updateRemote(updated);closeTire();await syncFromCloud({allowMigration:false});showAppToast('Zapisano');}
+catch(e){showAppToast('Nie udało się zapisać zmian: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
 });
 $('#tireRows').addEventListener('click',async function(e){
   const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');
   if(edit){openTire(edit.dataset.edit);return;}
   if(del){const t=tires.find(x=>x.id===del.dataset.delete);if(!t)return;if(await showAppConfirm('Czy na pewno usunąć oponę '+t.serial+'?',{title:'Usuń oponę',confirmText:'Usuń'})){try{setSyncStatus('Usuwanie opony…');await deleteRemote(t.serial);await syncFromCloud({allowMigration:false});showAppToast('Usunięto');}catch(err){showAppToast('Nie udało się usunąć opony: '+err.message,'error');setSyncStatus('Nie udało się usunąć zmian.');}}}
+const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');
+if(edit){openTire(edit.dataset.edit);return;}
+if(del){const t=tires.find(x=>x.id===del.dataset.delete);if(!t)return;if(await showAppConfirm('Czy na pewno usunąć oponę '+t.serial+'?',{title:'Usuń oponę',confirmText:'Usuń'})){try{setSyncStatus('Usuwanie opony…');await deleteRemote(t.serial);await syncFromCloud({allowMigration:false});showAppToast('Usunięto');}catch(err){showAppToast('Nie udało się usunąć opony: '+err.message,'error');setSyncStatus('Nie udało się usunąć zmian.');}}}
 });
 
 $$('.nav button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
@@ -1225,6 +1844,10 @@ function quickSearch(){
   const found=tires.filter(t=>String(t.serial||'').toLowerCase().includes(q));
   if(!found.length){box.innerHTML='<div style="background:#fff;border-radius:10px;padding:12px 14px;color:#4f5d6b">Nie znaleziono opony o takim numerze.</div>';return;}
   box.innerHTML=found.map(t=>`<div style="background:#fff;border-radius:10px;padding:14px;color:#17202a;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><b>Numer: ${esc(t.serial)}</b><br><span style="color:#176b5b;font-weight:750">Lokalizacja: ${esc(t.location)}</span>${t.brand?`<br><span style="color:#4f5d6b">Marka: ${esc(t.brand)}</span>`:''}${t.size?`<br><span style="color:#4f5d6b">Rozmiar: ${esc(t.size)}</span>`:''}<br><span style="color:#4f5d6b">Status: ${esc(t.status)}</span></div><button type="button" class="btn danger" data-quick-delete="${esc(t.id)}">Usuń oponę</button></div></div>`).join('');
+const q=$('#quickSearch').value.trim().toLowerCase(),box=$('#quickResult');if(!q){box.innerHTML='';return;}
+const found=tires.filter(t=>String(t.serial||'').toLowerCase().includes(q));
+if(!found.length){box.innerHTML='<div style="background:#fff;border-radius:10px;padding:12px 14px;color:#4f5d6b">Nie znaleziono opony o takim numerze.</div>';return;}
+box.innerHTML=found.map(t=>`<div style="background:#fff;border-radius:10px;padding:14px;color:#17202a;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><b>Numer: ${esc(t.serial)}</b><br><span style="color:#176b5b;font-weight:750">Lokalizacja: ${esc(t.location)}</span>${t.brand?`<br><span style="color:#4f5d6b">Marka: ${esc(t.brand)}</span>`:''}${t.size?`<br><span style="color:#4f5d6b">Rozmiar: ${esc(t.size)}</span>`:''}<br><span style="color:#4f5d6b">Status: ${esc(t.status)}</span></div><button type="button" class="btn danger" data-quick-delete="${esc(t.id)}">Usuń oponę</button></div></div>`).join('');
 }
 $('#quickResult').addEventListener('click',async function(e){const btn=e.target.closest('[data-quick-delete]');if(!btn)return;const t=tires.find(x=>x.id===btn.dataset.quickDelete);if(!t)return;if(await showAppConfirm('Czy na pewno usunąć oponę '+t.serial+'?',{title:'Usuń oponę',confirmText:'Usuń'})){try{setSyncStatus('Usuwanie opony…');await deleteRemote(t.serial);await syncFromCloud({allowMigration:false});quickSearch();showAppToast('Usunięto');}catch(err){showAppToast('Nie udało się usunąć opony: '+err.message,'error');}}});
 $('#quickBtn')?.addEventListener('click',quickSearch);
@@ -1253,6 +1876,24 @@ $('#restoreFile')?.addEventListener('change',async e=>{
     await syncRimsFromCloud({silent:true});
     showAppToast('Kopia przywrócona');
   }catch(err){showAppToast('Nie udało się przywrócić kopii: '+err.message,'error');}
+const [file]=e.target.files;if(!file)return;e.target.value='';
+try{
+const data=JSON.parse(await file.text());
+if(!data||data.app!=='lokalizator-opon'||!Array.isArray(data.tires))throw new Error('Nieprawidłowy plik kopii.');
+if(!await showAppConfirm('Przywrócić dane z tej kopii do wspólnej bazy? Obecne dane zostaną zastąpione.',{title:'Przywracanie kopii',confirmText:'Przywróć'}))return;
+const current=await apiGet();
+setSyncStatus('Przywracanie kopii…');
+for(const t of current)await deleteRemote(t.serial);
+for(const t of data.tires.map(normalizeTire).filter(t=>t.serial))await addRemote(t);
+if(Array.isArray(data.rims)){
+const currentRims=await apiGetRims();
+for(const r of currentRims)await apiPostRim({action:'deleteRim',id:r.id});
+for(const r of data.rims.map(normalizeRim))await apiPostRim({action:'addRim',rim:r});
+}
+await syncFromCloud({allowMigration:false});
+await syncRimsFromCloud({silent:true});
+showAppToast('Kopia przywrócona');
+}catch(err){showAppToast('Nie udało się przywrócić kopii: '+err.message,'error');}
 });
 
 updateBackupInfo();
