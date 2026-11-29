@@ -566,11 +566,14 @@ function buildMixSelectionForList(list){
   const isFront=r=>/prz[oó]d|front|\bva\b/i.test(r.notes+' '+r.size);
   const isRear=r=>/ty[lł]|rear|\bha\b/i.test(r.notes+' '+r.size);
 
-  const fronts=list.filter(isFront);
-  const rears=list.filter(isRear);
+  const fronts=list.filter(r=>isFront(r)&&!isRear(r));
+  const rears=list.filter(r=>isRear(r)&&!isFront(r));
+  const neutral=list.filter(r=>!isFront(r)&&!isRear(r));
+
   const frontSum=fronts.reduce((s,r)=>s+r.quantity,0);
   const rearSum=rears.reduce((s,r)=>s+r.quantity,0);
 
+  // 1. Komplet mieszany: wyłącznie minimum 2 Przód + minimum 2 Tył
   if(frontSum>=2 && rearSum>=2){
     const plan=[];
     let needF=2;
@@ -587,21 +590,23 @@ function buildMixSelectionForList(list){
       plan.push({rim:r, takeQty:take});
       needR-=take;
     }
-    return plan;
+    return {plan, eligibleItems:[...fronts, ...rears]};
   }
 
-  const total=list.reduce((s,r)=>s+r.quantity,0);
-  if(total>=4){
+  // 2. Komplet jednakowy: wyłącznie 4 szt. z wpisów BEZ oznaczenia Przód / Tył
+  const neutralSum=neutral.reduce((s,r)=>s+r.quantity,0);
+  if(neutralSum>=4){
     const plan=[];
     let need=4;
-    for(const r of list){
+    for(const r of neutral){
       if(need<=0) break;
       const take=Math.min(r.quantity, need);
       plan.push({rim:r, takeQty:take});
       need-=take;
     }
-    return plan;
+    return {plan, eligibleItems:neutral};
   }
+
   return null;
 }
 
@@ -618,13 +623,14 @@ function getLooseMixCompleteMap(){
 
   byStyle.forEach(list=>{
     if(list.length<2) return;
-    const plan=buildMixSelectionForList(list);
-    if(plan && plan.length>=2){
-      list.forEach(item=>map.set(item.id, plan));
+    const res=buildMixSelectionForList(list);
+    if(res && res.plan.length>=2){
+      res.eligibleItems.forEach(item=>map.set(item.id, res.plan));
     }
   });
   return map;
 }
+
 
 function checkAndPromptMixedComplete(savedRim){
   if(!savedRim) return;
