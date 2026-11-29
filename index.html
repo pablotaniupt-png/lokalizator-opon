@@ -792,11 +792,12 @@ pendingLinkRimIds=[];
 }
 
 const mBox=$('#rimSetMatchSuggestion');
-if(mBox){mBox.style.display='none';mBox.innerHTML='';}
+    if(mBox){mBox.style.display='none';mBox.innerHTML='';}
 
-await syncRimsFromCloud({silent:true});
+    await syncRimsFromCloud({silent:true});
+    checkAndPromptMixedComplete(rim);
 
-if(keepForSecondAxle){
+    if(keepForSecondAxle){
 $('#quickRimProduct').value='';
 $('#quickRimSize').value='';
 $('#quickRimNotes').value='';
@@ -2377,8 +2378,22 @@ function checkAndPromptMixedComplete(savedRim){
     return rSt === stDigits && !/^K\d+$/.test(cid) && (Number(r.quantity) || 0) > 0;
   });
 
-  const frontItems = freeItems.filter(r => /prz[oó]d/i.test(r.notes || ''));
-  const rearItems = freeItems.filter(r => /ty[łl]/i.test(r.notes || ''));
+  let frontItems = freeItems.filter(r => /prz[oó]d/i.test(r.notes || ''));
+  let rearItems = freeItems.filter(r => /ty[łl]/i.test(r.notes || ''));
+
+  if(!frontItems.length || !rearItems.length){
+    const getWidth = r => {
+      const m = (String(r.size||'')+' '+String(r.notes||'')).match(/(\d+(?:[.,]\d+)?)\s*j/i);
+      return m ? parseFloat(m[1].replace(',','.')) : 0;
+    };
+    const widths = [...new Set(freeItems.map(getWidth).filter(w => w > 0))].sort((a,b) => a - b);
+    if(widths.length >= 2){
+      const [wFront] = widths;
+      const wRear = widths[widths.length - 1];
+      frontItems = freeItems.filter(r => getWidth(r) === wFront);
+      rearItems = freeItems.filter(r => getWidth(r) === wRear);
+    }
+  }
 
   const frontTotal = frontItems.reduce((s, r) => s + Number(r.quantity), 0);
   const rearTotal = rearItems.reduce((s, r) => s + Number(r.quantity), 0);
@@ -2431,29 +2446,6 @@ function checkAndPromptMixedComplete(savedRim){
   locInput.value = suggestedLoc;
   confirmBtn.textContent = `★ Utwórz komplet ${nextK}`;
   modal.classList.add('open');
-await syncRimsFromCloud({silent:true});
-
-if(keepForSecondAxle){
-$('#quickRimProduct').value='';
-$('#quickRimSize').value='';
-$('#quickRimNotes').value='';
-showAppToast('Zapisano 1. oś! Wybierz wariant dla 2. osi.','info');
-if(styling){
-await lookupRimByStyling(styling,'quickRim');
-}else{
-$('#quickRimProduct').focus();
-}
-}else{
-$('#quickRimForm').reset();
-$('#quickRimQuantity').value='1';
-const box=$('#quickRimStylingOptions');
-if(box){box.style.display='none';box.innerHTML='';}
-showAppToast('Zapisano');
-}
-}catch(err){
-showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');
-$('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';
-}
 }
 
 $('#closeCompleteMixModal')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
@@ -2531,7 +2523,8 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   } finally {
     btn.disabled = false;
   }
-});$('#rimForm').addEventListener('submit',async function(e){
+});
+   $('#rimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
   if(!existing){showAppToast('Nie znaleziono wpisu felg.','error');return;}
