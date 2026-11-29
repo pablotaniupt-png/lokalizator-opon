@@ -1304,6 +1304,7 @@ function showAppConfirm(message,options={}){
     appConfirmResolver=resolve;
     $('#appConfirmNo').focus();
   });
+}
 const overlay=$('#appConfirm');
 if(!overlay)return Promise.resolve(false);
 if(appConfirmResolver)finishAppConfirm(false);
