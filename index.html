@@ -575,78 +575,7 @@ $('#quickRimCompleteId').value=next;
 $('#quickRimCompleteId').focus();
 });
 
-function checkMatchingRimInStock(){
-const box=$('#rimSetMatchSuggestion');
-if(!box)return;
-pendingLinkRimIds=[];
-
-const stDigits=String($('#quickRimStyling')?.value||'').replace(/\D/g,'');
-const size=String($('#quickRimSize')?.value||'').trim().toLowerCase();
-const notes=String($('#quickRimNotes')?.value||'').trim().toLowerCase();
-const fullSpecNew=(size+' '+notes).trim();
-const qtyNew=Math.max(1,Number($('#quickRimQuantity')?.value)||1);
-
-if(!stDigits||!fullSpecNew){
-box.style.display='none';
-box.innerHTML='';
-return;
-}
-
-const candidates=(rims||[]).filter(r=>{
-const rSt=String(r.styling||'').replace(/\D/g,'');
-if(!rSt||rSt!==stDigits)return false;
-
-const rFullSpec=(String(r.size||'')+' '+String(r.notes||'')).trim().toLowerCase();
-if(!rFullSpec||rFullSpec===fullSpecNew)return false;
-
-const cid=String(r.completeId||'').trim().toUpperCase();
-if(!cid)return true;
-const groupTotal=rims
-.filter(x=>String(x.completeId||'').trim().toUpperCase()===cid)
-.reduce((sum,x)=>sum+(Number(x.quantity)||0),0);
-return groupTotal<4;
-});
-
-if(!candidates.length){
-box.style.display='none';
-box.innerHTML='';
-return;
-}
-
-candidates.sort((a,b)=>{
-const diffA=Math.abs((Number(a.quantity)||0)+qtyNew-4);
-const diffB=Math.abs((Number(b.quantity)||0)+qtyNew-4);
-return diffA-diffB;
-});
-
-const [match]=candidates;
-const totalQty=(Number(match.quantity)||0)+qtyNew;
-const existingCid=String(match.completeId||'').trim();
-const hasExistingK=Boolean(existingCid&&/^K\d+$/i.test(existingCid));
-const ids=getNextRimSetIds();
-const targetCid=hasExistingK?existingCid:ids.nextK;
-
-const titleText=hasExistingK
-?`Wykryto drugą oś w niepełnym komplecie <b>${esc(existingCid)}</b>:`
-:`Wykryto brakującą drugą oś do kompletu mieszanego na magazynie:`;
-const btnLabel=hasExistingK
-?`+ Dołącz 2. oś do ${esc(existingCid)} (razem ${totalQty} szt.)`
-:`★ Połącz w komplet mieszany ${esc(targetCid)} (razem ${totalQty} szt.)`;
-
-box.innerHTML=`
-   <div style="color:#0f5145;margin-bottom:6px">${titleText}<br>
-     <span style="color:#344054"><b>${match.quantity} szt.</b> • St. ${esc(match.styling||'—')} • ${esc(match.notes||match.size)} • Regał: <b>${esc(match.location)}</b></span>
-   </div>
-   <button type="button" class="btn primary" id="applyRimSetMatchBtn" style="padding:7px 12px;font-size:13px">${btnLabel}</button>
- `;
-box.style.display='block';
-
-$('#applyRimSetMatchBtn').addEventListener('click',()=>{
-$('#quickRimCompleteId').value=targetCid;
-pendingLinkRimIds=[match.id];
-box.innerHTML=`<span style="color:#176b5b;font-weight:700">✓ Połączono osie! Przy zapisie obie pozycje otrzymają ID: ${esc(targetCid)}.</span>`;
-});
-}
+function checkMatchingRimInStock(){ return; }
 
 async function lookupRimFields(productNumber, prefix){
 const value=String(productNumber||'').trim();
