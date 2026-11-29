@@ -130,93 +130,572 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </section>
 
 <section id="rims" class="view">
-       <div class="actions" style="flex-wrap:wrap">
-        <button class="btn" type="button" id="saveAndAddSecondAxleBtn" style="padding:12px 16px;font-weight:700;border-color:#176b5b;color:#176b5b">+ Zapisz i dodaj 2. oś</button>
-        <button class="btn primary save-main" type="submit">+ Zapisz felgi</button>
-      </div>
-
 <div class="card">
 <div><h2 style="margin:0 0 4px">Dodaj felgi</h2><div class="label">ID kompletu pozwala oznaczyć felgi należące do jednego zestawu. Każde zapisanie tworzy osobny wpis.</div></div>
 <form id="quickRimForm" style="margin-top:16px">
-@@ -666,285 +671,332 @@
+<div class="form-grid">
+<div class="field full">
+<label>ID Kompletu <span class="label" style="display:inline">(opcjonalnie)</span></label>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+<input id="quickRimCompleteId" placeholder="np. K12 lub PARA5" style="flex:1;min-width:160px">
+<button class="btn" type="button" id="newRimCompleteId" title="Wstaw następny wolny numer kompletu">+ Komplet (K1)</button>
+<button class="btn" type="button" id="newRimParaId" title="Wstaw następny wolny numer pary">+ Para (PARA1)</button>
+</div>
+<div id="rimNextIdInfo" class="label" style="margin-top:4px;font-size:12px">Ostatnie w bazie: brak</div>
+</div>
+<div class="key-box">
+<div class="key-box-head">
+<span class="key-badge">★ Kluczowe dane z katalogu</span>
+<span class="label" style="font-size:12px">Wpisz Numer OEM <b>lub</b> numer Stylingu, aby pobrać resztę</span>
+</div>
+<div class="key-grid">
+<div class="field">
+<label>Numer OEM (maks. 7 znaków)</label>
+<input id="quickRimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074">
+</div>
+<div class="field">
+<label>Styling (np. 666)</label>
+              <input id="quickRimStyling" placeholder="np. 666 lub 437M">
+             <input id="quickRimStyling" inputmode="numeric" placeholder="np. 666 lub 437">
+</div>
+</div>
+<div id="quickRimStylingOptions" class="styling-picker" style="display:none"></div>
+</div>
+<div class="field full"><label>Rozmiar</label><input id="quickRimSize" placeholder="np. 8,5JX19 ET:46"></div>
+<div class="field"><label>Ilość *</label><input id="quickRimQuantity" type="number" min="1" step="1" value="1" required></div>
+<div class="field"><label>Lokalizacja *</label><input id="quickRimLocation" list="rimLocationSuggestions" required placeholder="np. Regał A / Poziom 2"></div>
+<div class="field full"><label>Uwagi</label><textarea id="quickRimNotes" rows="2" placeholder="Opcjonalne informacje"></textarea></div>
+</div>
+<div class="actions"><button class="btn primary save-main" type="submit">+ Zapisz felgi</button></div>
+<div class="label" style="text-align:right;margin-top:8px">Wymagane są tylko ilość i lokalizacja. Styling, rozmiar, numer OEM i uwagi są opcjonalne.</div>
+</form>
+</div>
+
+<div class="card" style="margin-top:16px">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+<div><h2 style="margin:0 0 4px">Lista felg</h2><div class="label">Wyszukuj po stylingu, numerze produktu, lokalizacji lub uwagach.</div></div>
+<button type="button" class="btn" id="rimRefreshBtn">↻ Odśwież felgi</button>
+</div>
+<div class="toolbar">
+<input id="rimSearch" class="search" placeholder="Szukaj po stylingu, numerze produktu lub lokalizacji">
+<select id="rimFilterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select>
+</div>
+<div id="rimSyncStatus" class="label" style="margin:-4px 0 12px">Łączenie ze wspólną bazą felg…</div>
+<div class="table-wrap"><table class="table"><thead><tr><th>ID Kompletu</th><th>Styling</th><th>Rozmiar</th><th>Numer produktu</th><th>Ilość</th><th>Lokalizacja</th><th>Uwagi</th><th>Akcje</th></tr></thead><tbody id="rimRows"></tbody></table></div>
+</div>
+</section>
+
+</div>
+
+<div id="appToast" class="app-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="appConfirm" class="app-confirm" aria-hidden="true">
+<div class="app-confirm-box" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmMessage">
+<h3 id="appConfirmTitle">Potwierdź działanie</h3>
+<div id="appConfirmMessage" class="app-confirm-message"></div>
+<div class="app-confirm-actions">
+<button type="button" class="btn" id="appConfirmNo">Anuluj</button>
+<button type="button" class="btn danger-confirm" id="appConfirmYes">Potwierdź</button>
+</div>
+</div>
+</div>
+
+<div class="modal" id="modal"><div class="modal-box"><div class="modal-head"><h3 id="modalTitle">Dodaj oponę</h3><button class="close" id="closeModal">×</button></div>
+<form id="tireForm">
+<input type="hidden" id="editId">
+<input type="hidden" id="serial">
+<input type="hidden" id="status" value="Na magazynie">
+<input type="hidden" id="location" value="Magazyn">
+<div class="form-grid">
+<div class="field full"><label>Marka (i model)</label><input id="brand" placeholder="np. Michelin Pilot Sport 4S"></div>
+<div class="field full"><label>Rozmiar i indeksy</label><input id="size" placeholder="np. 275/35 R20 102Y *"></div>
+<div class="field full"><label>Uwagi (DOT i bieżnik)</label><textarea id="notes" rows="3" placeholder="np. DOT 2020 • Bieżnik: 6,3 mm (5,8–6,8 mm)"></textarea></div>
+</div>
+<div class="actions"><button type="button" class="btn" id="cancel">Anuluj</button><button class="btn primary save-main" type="submit">Zapisz zmiany</button></div>
+</form></div></div>
+
+<div class="modal" id="rimModal"><div class="modal-box"><div class="modal-head"><h3 id="rimModalTitle">Edytuj wpis felg</h3><button class="close" id="closeRimModal" type="button">×</button></div>
+<form id="rimForm"><input type="hidden" id="editRimId">
+<div class="form-grid">
+<div class="field full"><label>ID Kompletu <span class="label" style="display:inline">(opcjonalnie)</span></label><input id="rimCompleteId" placeholder="np. KOMP-202611111946"></div>
+<div class="field"><label>Styling</label><input id="rimStyling"></div>
+<div class="field"><label>Rozmiar</label><input id="rimSize" placeholder="np. 8,5JX19 ET:46"></div>
+<div class="field"><label>Numer OEM (maks. 7 znaków: litery i cyfry)</label><input id="rimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074"></div>
+<div class="field"><label>Ilość *</label><input id="rimQuantity" type="number" min="1" step="1" required></div>
+<div class="field"><label>Lokalizacja *</label><input id="rimLocation" list="rimLocationSuggestions" required></div>
+<div class="field full"><label>Uwagi</label><textarea id="rimNotes" rows="3"></textarea></div>
+</div>
+<div class="actions"><button type="button" class="btn" id="cancelRim">Anuluj</button><button class="btn primary save-main" type="submit">Zapisz zmiany</button></div>
+</form></div></div>
+
+<script>
+const API_URL="https://script.google.com/macros/s/AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA/exec";
+let syncBusy=false;
+const TKEY='lokalizator_opon_tires_v1';
+const RKEY='lokalizator_opon_rims_v1';
+const BACKUP_KEY='lokalizator_opon_backup_v1';
+
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+let appToastTimer=null;
+let appConfirmResolver=null;
+function showAppToast(message='Zapisano',type='success'){
+const toast=$('#appToast');if(!toast)return;
+toast.textContent=message;
+toast.classList.remove('success','error','info');
+toast.classList.add(type,'show');
+clearTimeout(appToastTimer);
+const duration=type==='error'?4600:(type==='info'?3300:2200);
+appToastTimer=setTimeout(()=>toast.classList.remove('show'),duration);
+}
+function finishAppConfirm(result){
+const overlay=$('#appConfirm');
+if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}
+if(appConfirmResolver){const resolve=appConfirmResolver;appConfirmResolver=null;resolve(!!result);}
+}
+function showAppConfirm(message,options={}){
+const overlay=$('#appConfirm');
+if(!overlay)return Promise.resolve(false);
+if(appConfirmResolver)finishAppConfirm(false);
+$('#appConfirmTitle').textContent=options.title||'Potwierdź działanie';
+$('#appConfirmMessage').textContent=message;
+const yes=$('#appConfirmYes');
+yes.textContent=options.confirmText||'Potwierdź';
+yes.classList.toggle('danger-confirm',options.danger!==false);
+overlay.classList.add('open');
+overlay.setAttribute('aria-hidden','false');
+return new Promise(resolve=>{
+appConfirmResolver=resolve;
+$('#appConfirmNo').focus();
+});
+}
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2);}
+function esc(s=''){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function normalizeTire(t){
+return {
+id:t.id||uid(),
+serial:String(t.serial||'').trim(),
+brand:String(t.brand||'').trim(),
+size:String(t.size||'').trim(),
+status:String(t.status||'Na magazynie'),
+location:String(t.location||'').trim(),
+notes:String(t.notes||'').trim(),
+createdAt:t.createdAt||new Date().toISOString(),
+updatedAt:t.updatedAt||new Date().toISOString()
+};
+}
+function loadLocal(){
+try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
+}
+function normalizeRim(r){
+return {
+id:String(r.id||uid()),
+completeId:String(r.completeId||'').trim(),
+styling:String(r.styling||'').trim(),
+size:String(r.size||'').trim(),
+productNumber:String(r.productNumber||'').trim(),
+quantity:Math.max(0,Math.floor(Number(r.quantity)||0)),
+location:String(r.location||'').trim(),
+notes:String(r.notes||'').trim(),
+createdAt:r.createdAt||new Date().toISOString(),
+updatedAt:r.updatedAt||new Date().toISOString()
+};
+}
+function loadLocalRims(){
+try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
+}
+let tires=loadLocal();
+let rims=loadLocalRims();
+let rimSyncBusy=false;
+
+function setSyncStatus(text,ok=false){
+const el=$('#syncStatus');
+if(!el)return;
+el.textContent=text;
+el.style.color=ok?'#176b5b':'#66727f';
+}
+function saveLocal(){
+try{localStorage.setItem(TKEY,JSON.stringify(tires));return true;}
+catch(e){showAppToast('Nie udało się zapisać lokalnej kopii danych.','error');return false;}
+}
+function saveRimsLocal(){
+try{localStorage.setItem(RKEY,JSON.stringify(rims));return true;}
+catch(e){showAppToast('Nie udało się zapisać lokalnej kopii felg.','error');return false;}
+}
+function makeBackupObject(){return {app:'lokalizator-opon',name:'Lokalizator opon i felg',version:2,createdAt:new Date().toISOString(),tires:tires,rims:rims};}
+function saveInternalBackup(){try{localStorage.setItem(BACKUP_KEY,JSON.stringify(makeBackupObject()));updateBackupInfo();}catch(e){}}
+function updateBackupInfo(){
+const box=$('#backupInfo'); if(!box)return;
+try{
+const raw=localStorage.getItem(BACKUP_KEY);
+if(raw){const d=new Date(JSON.parse(raw).createdAt);box.textContent='Ostatnia lokalna kopia: '+d.toLocaleString('pl-PL')+'.';}
+else box.textContent='Lokalna kopia nie została jeszcze utworzona.';
+}catch(e){box.textContent='';}
+}
+function downloadBackup(){
+const blob=new Blob([JSON.stringify(makeBackupObject(),null,2)],{type:'application/json'});
+const url=URL.createObjectURL(blob),a=document.createElement('a');
+a.href=url;a.download='lokalizator-opon-backup-'+new Date().toISOString().slice(0,10)+'.json';
+document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);saveInternalBackup();
+}
+
+function jsonp(params, timeout=15000){
+return new Promise((resolve,reject)=>{
+const callback='__lokalizatorOpon_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
+const script=document.createElement('script');
+let finished=false;
+const cleanup=()=>{delete window[callback];script.remove();clearTimeout(timer);};
+const timer=setTimeout(()=>{if(finished)return;finished=true;cleanup();reject(new Error('Przekroczono czas połączenia z Google Sheets.'));},timeout);
+window[callback]=(data)=>{if(finished)return;finished=true;cleanup();resolve(data);};
+script.onerror=()=>{if(finished)return;finished=true;cleanup();reject(new Error('Nie udało się połączyć z Google Sheets.'));};
+const query=new URLSearchParams({...params,callback,ts:String(Date.now())});
+script.src=API_URL+'?'+query.toString();
+document.head.appendChild(script);
+});
+}
+async function apiGet(){
+const data=await jsonp({action:'get'});
+if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy.');
+return data.map(normalizeTire).filter(t=>t.serial);
+}
+async function apiPost(payload){
+const params={action:payload.action||''};
+if(payload.tire){
+params.serial=String(payload.tire.serial||'');
+params.brand=String(payload.tire.brand||'');
+params.size=String(payload.tire.size||'');
+params.location=String(payload.tire.location||'');
+params.status=String(payload.tire.status||'');
+params.notes=String(payload.tire.notes||'');
+}
+if(payload.serial)params.serial=String(payload.serial);
+const data=await jsonp(params);
+if(!data || !data.success)throw new Error(data?.error||'Błąd operacji.');
+return data;
+}
+
+// Felgi mają osobny zestaw operacji i osobny arkusz. Wartości pól nie są unikalne.
+async function apiGetRims(){
+const data=await jsonp({action:'getRims'});
+if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy felg.');
+return data.map(normalizeRim).filter(r=>r.id&&r.location);
+}
+async function apiPostRim(payload){
+const params={action:payload.action||''};
+if(payload.rim){
+params.id=String(payload.rim.id||'');
+params.completeId=String(payload.rim.completeId||'');
+params.styling=String(payload.rim.styling||'');
+params.size=String(payload.rim.size||'');
+params.productNumber=String(payload.rim.productNumber||'');
+params.quantity=String(payload.rim.quantity||'');
+params.location=String(payload.rim.location||'');
+params.notes=String(payload.rim.notes||'');
+}
+if(payload.id)params.id=String(payload.id);
+const data=await jsonp(params);
+if(!data||!data.success)throw new Error(data?.error||'Błąd operacji na felgach.');
+return data;
+}
+
+async function syncRimsFromCloud(options={}){
+if(rimSyncBusy)return;
+rimSyncBusy=true;
+const status=$('#rimSyncStatus');
+if(status&&!options.silent)status.textContent='Pobieranie felg z Google Sheets…';
+try{
+const remote=await apiGetRims();
+rims=remote;
+saveRimsLocal();
+saveInternalBackup();
+renderRims();
+if(status){status.textContent='Połączono ze wspólną bazą felg • '+rims.length+' wpisów';status.style.color='var(--accent)';}
+return true;
+}catch(e){
+console.error(e);
+renderRims();
+if(status){status.textContent='Brak połączenia z bazą felg. Pokazuję ostatnią lokalną kopię.';status.style.color='var(--muted)';}
+return false;
+}finally{rimSyncBusy=false;}
+}
+
+async function syncFromCloud(options={}){
+if(syncBusy)return;
+syncBusy=true;
+if(!options.silent)setSyncStatus('Pobieranie danych z Google Sheets…');
+try{
+const remote=await apiGet();
+if(remote.length===0 && tires.length>0 && options.allowMigration!==false){
+setSyncStatus('Wspólna baza jest pusta. Przenoszę dane z tego urządzenia…');
+for(const t of tires)await apiPost({action:'add',tire:t});
+const migrated=await apiGet();
+tires=migrated;saveLocal();saveInternalBackup();render();
+setSyncStatus('Połączono. Dane zostały przeniesione do wspólnej bazy.',true);
+return;
+}
+tires=remote;saveLocal();saveInternalBackup();render();
+setSyncStatus('Połączono z Google Sheets • '+tires.length+' opon • synchronizacja co 60 s',true);
+}catch(e){
+console.error(e);
+render();
+setSyncStatus('Brak połączenia z Google Sheets. Pokazuję ostatnią lokalną kopię.');
+}finally{syncBusy=false;}
+}
+
+async function addRemote(tire){await apiPost({action:'add',tire});}
+async function updateRemote(tire){await apiPost({action:'update',tire});}
+async function deleteRemote(serial){await apiPost({action:'delete',serial});}
+
+function locations(){return [...new Set(tires.map(t=>String(t.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
+function showView(name){$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$$('.view').forEach(v=>v.classList.toggle('active',v.id===name));render();renderRims();}
+
+function render(){
+const locs=locations();
+const selectedLocation=$('#filterLocation').value;
+const selectedStatus=$('#filterStatus').value;
+$('#statTotal').textContent=tires.length;
+$('#statStock').textContent=tires.filter(t=>t.status==='Na magazynie').length;
+$('#statLocations').textContent=locs.length;
+$('#statRecent').textContent=tires.filter(t=>Date.now()-new Date(t.createdAt).getTime()<7*864e5).length;
+$('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
+if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
+if([...$('#filterStatus').options].some(o=>o.value===selectedStatus))$('#filterStatus').value=selectedStatus;
+const q=$('#search').value.trim().toLowerCase(),fl=$('#filterLocation').value,fs=$('#filterStatus').value;
+const rows=tires.filter(t=>{
+const text=[t.serial,t.brand,t.size,t.location,t.notes].join(' ').toLowerCase();
+return(!q||text.includes(q))&&(!fl||t.location===fl)&&(!fs||t.status===fs);
+});
+$('#tireRows').innerHTML=rows.length?rows.map(t=>`<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${esc(t.location)}</td><td><span class="badge">${esc(t.status)}</span></td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
+const dl=$('#locationSuggestions');
+if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
+}
+
+function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
+function renderRims(){
+const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),searchEl=$('#rimSearch');
+if(!rowsEl||!filterEl||!searchEl)return;
+const locs=rimLocations(),selected=filterEl.value;
+filterEl.innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
+if(locs.includes(selected))filterEl.value=selected;
+const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value;
+
+const filtered=rims.filter(r=>{
+if(loc && r.location!==loc) return false;
+if(!rawQ) return true;
+
+    const stClean=String(r.styling||'').toLowerCase().replace(/^styling\s*/i,'').trim();
+    const stDigits=String(r.styling||'').replace(/\D/g,'');
+const oemClean=String(r.productNumber||'').toLowerCase().trim();
+
+    // 1. Jawne wyszukiwanie po stylingu (np. "styling 666" lub "st 666")
+    const explicitSt=rawQ.match(/^(?:styling|st)\s*([a-z0-9]+)$/i);
+    // 1. Jawne wyszukiwanie po stylingu (np. "styling 666" lub "st 437")
+    const explicitSt=rawQ.match(/^(?:styling|st)\s*(\d+)/i);
+if(explicitSt){
+      const target=explicitSt[1].toLowerCase();
+      return stClean===target || stClean.split(/[\s\/\-]+/).includes(target);
+      const [, targetDigits]=explicitSt;
+      return stDigits===targetDigits;
+}
+
+    // 2. Krótki numer wzoru (1-4 znaki, np. "666", "437m") -> szukaj WYŁĄCZNIE w kolumnie Styling (nie miesza z OEM)
+    if(/^\d{1,4}[a-z]?$/i.test(rawQ)){
+      return stClean===rawQ || stClean.split(/[\s\/\-]+/).includes(rawQ);
+    // 2. Krótka liczba (1-4 cyfry, np. "666", "437") -> szukaj WYŁĄCZNIE po cyfrach Stylingu (znajdzie też 666M / 437M)
+    if(/^\d{1,4}$/.test(rawQ)){
+      return stDigits===rawQ;
+}
+
+    // 3. Dłuższy kod (5-7 znaków alfanumerycznych, np. "8090192") -> szukaj w Numerze OEM (oraz pełnym tekście bez fałszywych trafień)
+    // 3. Dłuższy kod (5-7 znaków alfanumerycznych, np. "8090192") -> szukaj w Numerze OEM
+if(/^[a-z0-9]{5,7}$/i.test(rawQ)){
+return oemClean.includes(rawQ);
+}
+
+// 4. Pozostałe frazy (np. lokalizacja, rozmiar, uwagi)
+const hay=[r.completeId,r.styling,r.size,r.productNumber,r.location,r.notes].join(' ').toLowerCase();
+return hay.includes(rawQ);
+});
+
+rowsEl.innerHTML=filtered.length?filtered.map(r=>`<tr><td>${esc(r.completeId||'—')}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
+const dl=$('#rimLocationSuggestions');
+if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
+updateNextRimIdHints();
+}
+
+async function lookupRimFields(productNumber, prefix){
+const value=String(productNumber||'').trim();
+if(!value)return;
+if(!/^[A-Za-z0-9]{1,7}$/.test(value))return;
+try{
+const result=await jsonp({action:'lookupRim',productNumber:value});
+if(result&&result.found){
+const styling=$('#'+prefix+'Styling'),size=$('#'+prefix+'Size'),notes=$('#'+prefix+'Notes');
+if(styling)styling.value=result.styling||'';
+if(size)size.value=result.size||'';
+if(notes)notes.value=result.notes||'';
+const box=$('#'+prefix+'StylingOptions');
+if(box){box.style.display='none';box.innerHTML='';}
+showAppToast('Dane pobrane z katalogu po numerze OEM','info');
+}
+}catch(e){console.warn('Lookup katalogu felg:',e);}
+}
+
+let stylingLookupTimer=null;
+async function lookupRimByStyling(stylingVal, prefix){
+const box=$('#'+prefix+'StylingOptions');
+const q=String(stylingVal||'').trim();
+if(!q){
+if(box){box.style.display='none';box.innerHTML='';}
+return;
+}
+try{
+const res=await jsonp({action:'lookupByStyling',styling:q});
+const matches=(res&&Array.isArray(res.matches))?res.matches:[];
+if(!box)return;
+if(!matches.length){
+box.style.display='none';
+box.innerHTML='';
+return;
+}
+box.innerHTML=`<div class="label" style="font-size:12px;font-weight:700;color:#0f5145">Wybierz wariant z katalogu (${matches.length}):</div>`+
+matches.map((m,idx)=>`
+       <button type="button" class="styling-option" data-pick-idx="${idx}">
+         <div>
+           <strong>OEM: ${esc(m.productNumber||'brak')}</strong> • <span>Styling ${esc(m.styling)}</span><br>
+           <span><b>${esc(m.size||'brak rozmiaru')}</b> ${m.notes?'— '+esc(m.notes):''}</span>
+         </div>
+         <span class="badge">Wybierz →</span>
+       </button>
+     `).join('');
+box.style.display='flex';
+
+box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
+btn.addEventListener('click',()=>{
+const picked=matches[Number(btn.dataset.pickIdx)];
+if(!picked)return;
+const oemInp=$('#'+prefix+'Product'),stInp=$('#'+prefix+'Styling'),sizeInp=$('#'+prefix+'Size'),notesInp=$('#'+prefix+'Notes');
+if(oemInp)oemInp.value=picked.productNumber||'';
+if(stInp)stInp.value=picked.styling||'';
+if(sizeInp)sizeInp.value=picked.size||'';
+if(notesInp)notesInp.value=picked.notes||'';
+box.style.display='none';
+box.innerHTML='';
+showAppToast('Uzupełniono wariant OEM '+picked.productNumber,'info');
+});
+});
+}catch(e){console.warn('Lookup po Stylingu:',e);}
+}
+
+function limitRimOemInput(input){
+input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
+}
+limitRimOemInput($('#quickRimProduct'));
+limitRimOemInput($('#rimProduct'));
+$('#quickRimProduct').addEventListener('change',()=>lookupRimFields($('#quickRimProduct').value,'quickRim'));
+$('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').value,'rim'));
+
+$('#quickRimStyling').addEventListener('input',()=>{
+clearTimeout(stylingLookupTimer);
+stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
+});
+$('#rimStyling').addEventListener('input',()=>{
+clearTimeout(stylingLookupTimer);
+stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
+});function openRim(id){
+const r=rims.find(x=>x.id===id);if(!r)return;
+$('#editRimId').value=r.id;
+$('#rimCompleteId').value=r.completeId||'';
+$('#rimStyling').value=r.styling;
+$('#rimSize').value=r.size||'';
+$('#rimProduct').value=r.productNumber;
+$('#rimQuantity').value=r.quantity;
+$('#rimLocation').value=r.location;
+$('#rimNotes').value=r.notes;
+$('#rimModalTitle').textContent='Edytuj wpis felg';
+$('#rimModal').classList.add('open');
+}
+function closeRim(){ $('#rimModal').classList.remove('open'); }
+
+
+function getNextRimSetIds(){
+let maxK=0,maxPara=0;
+(rims||[]).forEach(r=>{
+const id=String(r.completeId||'').trim().toUpperCase();
+const mK=id.match(/^K(\d+)$/);
+if(mK){const n=parseInt(mK[1],10);if(n>maxK)maxK=n;}
+const mP=id.match(/^PARA[\s\-_]?(\d+)$/);
+if(mP){const n=parseInt(mP[1],10);if(n>maxPara)maxPara=n;}
+});
+return {
+lastK:maxK?'K'+maxK:'brak',
+lastPara:maxPara?'PARA'+maxPara:'brak',
+nextK:'K'+(maxK+1),
+nextPara:'PARA'+(maxPara+1)
+};
+}
+function updateNextRimIdHints(){
+const info=getNextRimSetIds();
+const btnK=$('#newRimCompleteId');
+const btnP=$('#newRimParaId');
+const hint=$('#rimNextIdInfo');
+if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
+if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
+if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
+}
+$('#newRimCompleteId').addEventListener('click',()=>{
+const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
+$('#quickRimCompleteId').value=next;
+$('#quickRimCompleteId').focus();
+});
+$('#newRimParaId').addEventListener('click',()=>{
+const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
+$('#quickRimCompleteId').value=next;
+$('#quickRimCompleteId').focus();
+});
+async function lookupRimFields(productNumber, prefix){
+const value=String(productNumber||'').trim();
+if(!value)return;
+if(!/^[A-Za-z0-9]{1,7}$/.test(value))return;
+try{
+const result=await jsonp({action:'lookupRim',productNumber:value});
+if(result&&result.found){
+const styling=$('#'+prefix+'Styling'),size=$('#'+prefix+'Size'),notes=$('#'+prefix+'Notes');
+if(styling&&!styling.value)styling.value=result.styling||'';
+if(size&&!size.value)size.value=result.size||'';
+if(notes&&!notes.value)notes.value=result.notes||'';
+showAppToast('Dane znalezione w katalogu','info');
+}
+}catch(e){console.warn('Lookup katalogu felg:',e);}
+}
+function limitRimOemInput(input){
+input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
+}
+limitRimOemInput($('#quickRimProduct'));
+limitRimOemInput($('#rimProduct'));
 $('#quickRimProduct').addEventListener('change',()=>lookupRimFields($('#quickRimProduct').value,'quickRim'));
 $('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').value,'rim'));
 
 $('#quickRimForm').addEventListener('submit',async function(e){
-  e.preventDefault();
-async function handleQuickRimSubmit(keepForSecondAxle = false){
+e.preventDefault();
 const completeId=$('#quickRimCompleteId').value.trim();
 const styling=$('#quickRimStyling').value.trim();
 const size=$('#quickRimSize').value.trim();
 const productNumber=$('#quickRimProduct').value.trim();
 const quantity=Number($('#quickRimQuantity').value);
 const location=$('#quickRimLocation').value.trim();
-  if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');return;}
-  if(!location||!Number.isInteger(quantity)||quantity<1){showAppToast('Uzupełnij ilość i lokalizację.','error');return;}
-  const rim=normalizeRim({id:uid(),completeId,styling,size,productNumber,quantity,location,notes:$('#quickRimNotes').value.trim(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
-  const notes=$('#quickRimNotes').value.trim();
-
-  if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){
-    showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');
-    return;
-  }
-  if(!location||!Number.isInteger(quantity)||quantity<1){
-    showAppToast('Uzupełnij ilość i lokalizację.','error');
-    return;
-  }
-
-  const rim=normalizeRim({
-    id:uid(),
-    completeId,
-    styling,
-    size,
-    productNumber,
-    quantity,
-    location,
-    notes,
-    createdAt:new Date().toISOString(),
-    updatedAt:new Date().toISOString()
-  });
-
+if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');return;}
+if(!location||!Number.isInteger(quantity)||quantity<1){showAppToast('Uzupełnij ilość i lokalizację.','error');return;}
+const rim=normalizeRim({id:uid(),completeId,styling,size,productNumber,quantity,location,notes:$('#quickRimNotes').value.trim(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
 try{
 $('#rimSyncStatus').textContent='Zapisywanie wpisu felg…';
 await apiPostRim({action:'addRim',rim});
-    this.reset();$('#quickRimQuantity').value='1';
+this.reset();$('#quickRimQuantity').value='1';
 await syncRimsFromCloud({silent:true});
-    showAppToast('Zapisano');
-  }catch(err){showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');$('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';}
-
-    if(keepForSecondAxle){
-      $('#quickRimProduct').value='';
-      $('#quickRimSize').value='';
-      $('#quickRimNotes').value='';
-      showAppToast('Zapisano 1. oś! Wybierz wariant dla 2. osi.','info');
-      if(styling){
-        await lookupRimByStyling(styling,'quickRim');
-      }else{
-        $('#quickRimProduct').focus();
-      }
-    }else{
-      $('#quickRimForm').reset();
-      $('#quickRimQuantity').value='1';
-      const box=$('#quickRimStylingOptions');
-      if(box){box.style.display='none';box.innerHTML='';}
-      showAppToast('Zapisano');
-    }
-  }catch(err){
-    showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');
-    $('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';
-  }
-}
-
-$('#quickRimForm').addEventListener('submit',async function(e){
-  e.preventDefault();
-  await handleQuickRimSubmit(false);
+showAppToast('Zapisano');
+}catch(err){showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');$('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';}
 });
 
-$('#saveAndAddSecondAxleBtn').addEventListener('click',async function(){
-  await handleQuickRimSubmit(true);
-});
 $('#rimForm').addEventListener('submit',async function(e){
 e.preventDefault();
 const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
