@@ -1940,7 +1940,7 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
       })
     });
 
-    pendingMixCompletePlan = null;
+       pendingMixCompletePlan = null;
     $('#completeMixModal').classList.remove('open');
     await syncRimsFromCloud({ silent: true });
     showAppToast(`Utworzono komplet ${nextK} w lokalizacji ${newLoc}!`);
@@ -1950,7 +1950,8 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
     btn.disabled = false;
   }
 });
-  $('#rimForm').addEventListener('submit',async function(e){
+
+$('#rimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
   if(!existing){showAppToast('Nie znaleziono wpisu felg.','error');return;}
@@ -1960,27 +1961,6 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   const updated=normalizeRim({...existing,completeId,styling,size,productNumber,quantity,location,notes:$('#rimNotes').value.trim(),updatedAt:new Date().toISOString()});
   try{await apiPostRim({action:'updateRim',rim:updated});closeRim();await syncRimsFromCloud({silent:true});showAppToast('Zapisano');}
   catch(err){showAppToast('Nie udało się zapisać zmian: '+err.message,'error');}
-});
-
-$('#quickRimForm').addEventListener('submit',async function(e){
-e.preventDefault();
-await handleQuickRimSubmit(false);
-});
-
-$('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
-await handleQuickRimSubmit(true);
-});
-
-$('#rimForm').addEventListener('submit',async function(e){
-e.preventDefault();
-const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
-if(!existing){showAppToast('Nie znaleziono wpisu felg.','error');return;}
-const quantity=Number($('#rimQuantity').value),completeId=$('#rimCompleteId').value.trim(),styling=$('#rimStyling').value.trim(),size=$('#rimSize').value.trim(),productNumber=$('#rimProduct').value.trim(),location=$('#rimLocation').value.trim();
-if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');return;}
-if(!location||!Number.isInteger(quantity)||quantity<1){showAppToast('Uzupełnij ilość i lokalizację.','error');return;}
-const updated=normalizeRim({...existing,completeId,styling,size,productNumber,quantity,location,notes:$('#rimNotes').value.trim(),updatedAt:new Date().toISOString()});
-try{await apiPostRim({action:'updateRim',rim:updated});closeRim();await syncRimsFromCloud({silent:true});showAppToast('Zapisano');}
-catch(err){showAppToast('Nie udało się zapisać zmian: '+err.message,'error');}
 });
 
 $('#rimRows').addEventListener('click',async function(e){
@@ -2006,7 +1986,7 @@ $('#rimRows').addEventListener('click',async function(e){
   );
   if(!confirmed)return;
 
- del.disabled=true;
+  del.disabled=true;
   try{
     await apiPostRim({action:'deleteRim',id:r.id});
     await syncRimsFromCloud({silent:true});
@@ -2016,48 +1996,15 @@ $('#rimRows').addEventListener('click',async function(e){
   }finally{
     del.disabled=false;
   }
-const edit=e.target.closest('[data-rim-edit]');
-const del=e.target.closest('[data-rim-delete]');
-if(edit){openRim(edit.dataset.rimEdit);return;}
-if(!del)return;
-
-const r=rims.find(x=>x.id===del.dataset.rimDelete);
-if(!r)return;
-const details=[
-r.completeId?'ID kompletu: '+r.completeId:'',
-r.styling?'Styling: '+r.styling:'',
-r.size?'Rozmiar: '+r.size:'',
-r.productNumber?'Numer OEM: '+r.productNumber:'',
-'Lokalizacja: '+(r.location||'—'),
-'Ilość: '+r.quantity
-].filter(Boolean).join('\n');
-
-const confirmed=await showAppConfirm(
-'Czy na pewno chcesz usunąć ten wpis z bazy? Tej operacji nie można cofnąć.\n\n'+details,
-{title:'Potwierdź usunięcie wpisu felg',confirmText:'Tak, usuń',danger:true}
-);
-if(!confirmed)return;
-
-del.disabled=true;
-try{
-await apiPostRim({action:'deleteRim',id:r.id});
-await syncRimsFromCloud({silent:true});
-showAppToast('Wpis felg został usunięty.');
-}catch(err){
-showAppToast('Nie udało się usunąć wpisu felg: '+err.message,'error');
-}finally{
-del.disabled=false;
-}
 });
+
 function openTire(id=''){
   const t=tires.find(x=>x.id===id);$('#editId').value=id;$('#modalTitle').textContent=t?'Edytuj oponę':'Dodaj oponę';
   $('#serial').value=t?.serial||'';$('#brand').value=t?.brand||'';$('#size').value=t?.size||'';$('#status').value=t?.status||'Na magazynie';$('#location').value=t?.location||'';$('#notes').value=t?.notes||'';
   $('#serial').disabled=!!t;$('#modal').classList.add('open');
-const t=tires.find(x=>x.id===id);$('#editId').value=id;$('#modalTitle').textContent=t?'Edytuj oponę':'Dodaj oponę';
-$('#serial').value=t?.serial||'';$('#brand').value=t?.brand||'';$('#size').value=t?.size||'';$('#status').value=t?.status||'Na magazynie';$('#location').value=t?.location||'';$('#notes').value=t?.notes||'';
-$('#serial').disabled=!!t;$('#modal').classList.add('open');
 }
 function closeTire(){$('#modal').classList.remove('open');$('#serial').disabled=false;}
+
 
 let selectedSpeedIdx='';
 let selectedHomologations=[];
