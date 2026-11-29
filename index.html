@@ -1053,26 +1053,6 @@ function updateTirePreview(){
   prev.textContent='Podgląd: '+(parsed.size||'—')+(parsed.autoNote?' | '+parsed.autoNote:'');
 }
 
-function resetQuickTireAll(){
-  const form=$('#quickTireForm');
-  if(form)form.reset();
-  selectedSpeedIdx='';
-  selectedHomologations=[];
-  document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
-  if($('#quickTirePreview'))$('#quickTirePreview').textContent='';
-  $('#quickBrand')?.focus();
-}
-
-
-$('#resetQuickTireBtn')?.addEventListener('click',resetQuickTireAll);
-
-document.querySelectorAll('[data-tire-brand]').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    const brandInp=$('#quickBrand');
-    const sizeInp=$('#quickSize');
-    if(brandInp)brandInp.value=btn.dataset.tireBrand;
-    if(sizeInp){sizeInp.focus();}
-  });
 document.querySelectorAll('[data-tire-brand]').forEach(btn=>{
   btn.addEventListener('click',()=>{
     const brandInp=$('#quickBrand');
@@ -1082,19 +1062,6 @@ document.querySelectorAll('[data-tire-brand]').forEach(btn=>{
   });
 });
 
-document.querySelectorAll('[data-speed-idx]').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    const tag=btn.dataset.speedIdx;
-    document.querySelectorAll('[data-speed-idx]').forEach(b=>b.classList.remove('primary'));
-    if(selectedSpeedIdx===tag){
-      selectedSpeedIdx='';
-    }else{
-      selectedSpeedIdx=tag;
-      btn.classList.add('primary');
-    }
-    updateTirePreview();
-  });
-});
 
 document.querySelectorAll('[data-homologation]').forEach(btn=>{
   btn.addEventListener('click',()=>{
