@@ -336,23 +336,6 @@ function esc(s=''){
     .replace(/'/g,'\x27');
 }
 
-function normalizeTire(t){
-  return {
-    id:t.id||uid(),
-    serial:String(t.serial||'').trim(),
-    brand:String(t.brand||'').trim(),
-    size:String(t.size||'').trim(),
-    status:String(t.status||'Na magazynie'),
-    location:String(t.location||'').trim(),
-    notes:String(t.notes||'').trim(),
-    createdAt:t.createdAt||new Date().toISOString(),
-    updatedAt:t.updatedAt||new Date().toISOString()
-  };
-}
-
-function loadLocal(){
-  try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
-}
 function normalizeRim(r){
   return {
     id:String(r.id||uid()),
@@ -366,23 +349,11 @@ function normalizeRim(r){
     createdAt:r.createdAt||new Date().toISOString(),
     updatedAt:r.updatedAt||new Date().toISOString()
   };
-return {
-id:String(r.id||uid()),
-completeId:String(r.completeId||'').trim(),
-styling:String(r.styling||'').trim(),
-size:String(r.size||'').trim(),
-productNumber:String(r.productNumber||'').trim(),
-quantity:Math.max(0,Math.floor(Number(r.quantity)||0)),
-location:String(r.location||'').trim(),
-notes:String(r.notes||'').trim(),
-createdAt:r.createdAt||new Date().toISOString(),
-updatedAt:r.updatedAt||new Date().toISOString()
-};
 }
 function loadLocalRims(){
   try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
-try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
 }
+
 
 let tires=loadLocal();
 let rims=loadLocalRims();
