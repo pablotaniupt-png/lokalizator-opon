@@ -556,37 +556,50 @@ function render(){
 }
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
 
+function normalizeStyleKey(st){
+  const raw=String(st||'').trim().toLowerCase();
+  const digits=raw.replace(/\D/g,'');
+  return digits ? 'st_'+digits : raw;
+}
+
 function getLooseMixCompleteMap(){
   const map=new Map();
   const byStyle=new Map();
   rims.forEach(r=>{
-    if(r.completeId||!r.styling||r.quantity<=0)return;
-    const key=r.styling.trim().toLowerCase();
-    if(!byStyle.has(key))byStyle.set(key,[]);
+    const cid=String(r.completeId||'').trim().toUpperCase();
+    // Pomijamy tylko te, które są już w pełnym komplecie (K1, K2 itp.), natomiast uwzględniamy puste ID oraz PARA1/PARA2
+    if(/^K\d+$/i.test(cid) || !r.styling || r.quantity<=0) return;
+    const key=normalizeStyleKey(r.styling);
+    if(!byStyle.has(key)) byStyle.set(key,[]);
     byStyle.get(key).push(r);
   });
+
   byStyle.forEach(list=>{
-    const frontItems=list.filter(r=>r.quantity===2&&/prz[oó]d|front|\bva\b/i.test(r.notes+' '+r.size));
-    const rearItems=list.filter(r=>r.quantity===2&&/ty[lł]|rear|\bha\b/i.test(r.notes+' '+r.size));
-    if(frontItems.length&&rearItems.length){
-      const pair=[frontItems,rearItems];
-      pair.forEach(item=>map.set(item.id,pair));
+    // Szukamy 2 przód + 2 tył
+    const frontItems=list.filter(r=>r.quantity===2 && /prz[oó]d|front|\bva\b/i.test(r.notes+' '+r.size));
+    const rearItems=list.filter(r=>r.quantity===2 && /ty[lł]|rear|\bha\b/i.test(r.notes+' '+r.size));
+    if(frontItems.length && rearItems.length){
+      const pair=[frontItems[0], rearItems[0]];
+      pair.forEach(item=>map.set(item.id, pair));
       return;
     }
+    // Jeśli nie mają opisów Przód/Tył, łączymy dowolne 2 wpisy po 2 szt. tego samego Stylingu (np. 2 różne szerokości)
     const twoQty=list.filter(r=>r.quantity===2);
     if(twoQty.length>=2){
-      const pair=[twoQty,twoQty];
-      pair.forEach(item=>map.set(item.id,pair));
+      const pair=[twoQty[0], twoQty[1]];
+      pair.forEach(item=>map.set(item.id, pair));
       return;
     }
+    // Albo 4 pojedyncze sztuki tego samego Stylingu
     const singleItems=list.filter(r=>r.quantity===1);
     if(singleItems.length>=4){
       const quad=singleItems.slice(0,4);
-      quad.forEach(item=>map.set(item.id,quad));
+      quad.forEach(item=>map.set(item.id, quad));
     }
   });
   return map;
 }
+
 
 function renderRims(){
   const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),searchEl=$('#rimSearch');
