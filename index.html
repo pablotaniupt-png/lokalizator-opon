@@ -846,14 +846,12 @@ function checkAndPromptMixedComplete(savedRim){
   const stDigits = String(savedRim.styling || '').replace(/\D/g, '');
   if(!stDigits) return;
 
-  // Pobieramy wszystkie wolne (nieprzypisane do K...) felgi tego Stylingu
   const freeItems = (rims || []).filter(r => {
     const rSt = String(r.styling || '').replace(/\D/g, '');
     const cid = String(r.completeId || '').trim().toUpperCase();
     return rSt === stDigits && !/^K\d+$/.test(cid) && (Number(r.quantity) || 0) > 0;
   });
 
-  // Dzielimy na Przód i Tył po słowach Przód/Tył w uwagach
   const frontItems = freeItems.filter(r => /prz[oó]d/i.test(r.notes || ''));
   const rearItems = freeItems.filter(r => /ty[łl]/i.test(r.notes || ''));
 
@@ -880,7 +878,8 @@ function checkAndPromptMixedComplete(savedRim){
   const rearPicks = pickTwo(rearItems);
   const allPicks = [...frontPicks, ...rearPicks];
 
-  const suggestedLoc = savedRim.location || (allPicks[0] ? allPicks[0].rim.location : '');
+  const [firstPick] = allPicks;
+  const suggestedLoc = savedRim.location || (firstPick ? firstPick.rim.location : '');
 
   pendingMixCompletePlan = { nextK, styling: savedRim.styling, frontPicks, rearPicks, allPicks };
 
@@ -939,8 +938,11 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
       }
     }
 
-    const fBase = frontPicks[0].rim;
-    const rBase = rearPicks[0].rim;
+    const [firstFront] = frontPicks;
+    const [firstRear] = rearPicks;
+    const fBase = firstFront.rim;
+    const rBase = firstRear.rim;
+
     await apiPostRim({
       action: 'addRim',
       rim: normalizeRim({
@@ -981,8 +983,7 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   } finally {
     btn.disabled = false;
   }
-});
-$('#rimForm').addEventListener('submit',async function(e){
+});$('#rimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
   if(!existing){showAppToast('Nie znaleziono wpisu felg.','error');return;}
