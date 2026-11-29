@@ -1624,7 +1624,7 @@ $('#newRimParaId')?.addEventListener('click',()=>{
 });
 
 function checkMatchingRimInStock(){ return; }
-
+       
 async function lookupRimFields(productNumber, prefix){
   const value=String(productNumber||'').trim();
   if(!value)return;
@@ -1638,26 +1638,9 @@ async function lookupRimFields(productNumber, prefix){
       if(notes)notes.value=result.notes||'';
       const box=$('#'+prefix+'StylingOptions');
       if(box){box.style.display='none';box.innerHTML='';}
-      if(prefix==='quickRim')checkMatchingRimInStock();
       showAppToast('Dane pobrane z katalogu po numerze OEM','info');
     }
   }catch(e){console.warn('Lookup katalogu felg:',e);}
-const value=String(productNumber||'').trim();
-if(!value)return;
-if(!/^[A-Za-z0-9]{1,7}$/.test(value))return;
-try{
-const result=await jsonp({action:'lookupRim',productNumber:value});
-if(result&&result.found){
-const styling=$('#'+prefix+'Styling'),size=$('#'+prefix+'Size'),notes=$('#'+prefix+'Notes');
-if(styling)styling.value=result.styling||'';
-if(size)size.value=result.size||'';
-if(notes)notes.value=result.notes||'';
-const box=$('#'+prefix+'StylingOptions');
-if(box){box.style.display='none';box.innerHTML='';}
-if(prefix==='quickRim')checkMatchingRimInStock();
-showAppToast('Dane pobrane z katalogu po numerze OEM','info');
-}
-}catch(e){console.warn('Lookup katalogu felg:',e);}
 }
 
 let stylingLookupTimer=null;
