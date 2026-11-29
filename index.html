@@ -2444,19 +2444,11 @@ $('#tireForm').addEventListener('submit',async function(e){
   const updated={...t,brand:$('#brand').value.trim(),size:$('#size').value.trim(),status:$('#status').value,location,notes:$('#notes').value.trim(),updatedAt:new Date().toISOString()};
   try{setSyncStatus('Zapisywanie zmian…');await updateRemote(updated);closeTire();await syncFromCloud({allowMigration:false});showAppToast('Zapisano');}
   catch(e){showAppToast('Nie udało się zapisać zmian: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
-e.preventDefault();const id=$('#editId').value,t=tires.find(x=>x.id===id),location=$('#location').value.trim();
-if(!t){showAppToast('Nie znaleziono opony.','error');return;}if(!location){showAppToast('Lokalizacja jest wymagana.','error');return;}
-const updated={...t,brand:$('#brand').value.trim(),size:$('#size').value.trim(),status:$('#status').value,location,notes:$('#notes').value.trim(),updatedAt:new Date().toISOString()};
-try{setSyncStatus('Zapisywanie zmian…');await updateRemote(updated);closeTire();await syncFromCloud({allowMigration:false});showAppToast('Zapisano');}
-catch(e){showAppToast('Nie udało się zapisać zmian: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
 });
 $('#tireRows').addEventListener('click',async function(e){
   const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');
   if(edit){openTire(edit.dataset.edit);return;}
   if(del){const t=tires.find(x=>x.id===del.dataset.delete);if(!t)return;if(await showAppConfirm('Czy na pewno usunąć oponę '+t.serial+'?',{title:'Usuń oponę',confirmText:'Usuń'})){try{setSyncStatus('Usuwanie opony…');await deleteRemote(t.serial);await syncFromCloud({allowMigration:false});showAppToast('Usunięto');}catch(err){showAppToast('Nie udało się usunąć opony: '+err.message,'error');setSyncStatus('Nie udało się usunąć zmian.');}}}
-const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');
-if(edit){openTire(edit.dataset.edit);return;}
-if(del){const t=tires.find(x=>x.id===del.dataset.delete);if(!t)return;if(await showAppConfirm('Czy na pewno usunąć oponę '+t.serial+'?',{title:'Usuń oponę',confirmText:'Usuń'})){try{setSyncStatus('Usuwanie opony…');await deleteRemote(t.serial);await syncFromCloud({allowMigration:false});showAppToast('Usunięto');}catch(err){showAppToast('Nie udało się usunąć opony: '+err.message,'error');setSyncStatus('Nie udało się usunąć zmian.');}}}
 });
 
 $$('.nav button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
@@ -2482,16 +2474,11 @@ function quickSearch(){
   const found=tires.filter(t=>String(t.serial||'').toLowerCase().includes(q));
   if(!found.length){box.innerHTML='<div style="background:#fff;border-radius:10px;padding:12px 14px;color:#4f5d6b">Nie znaleziono opony o takim numerze.</div>';return;}
   box.innerHTML=found.map(t=>`<div style="background:#fff;border-radius:10px;padding:14px;color:#17202a;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><b>Numer: ${esc(t.serial)}</b><br><span style="color:#176b5b;font-weight:750">Lokalizacja: ${esc(t.location)}</span>${t.brand?`<br><span style="color:#4f5d6b">Marka: ${esc(t.brand)}</span>`:''}${t.size?`<br><span style="color:#4f5d6b">Rozmiar: ${esc(t.size)}</span>`:''}<br><span style="color:#4f5d6b">Status: ${esc(t.status)}</span></div><button type="button" class="btn danger" data-quick-delete="${esc(t.id)}">Usuń oponę</button></div></div>`).join('');
-const q=$('#quickSearch').value.trim().toLowerCase(),box=$('#quickResult');if(!q){box.innerHTML='';return;}
-const found=tires.filter(t=>String(t.serial||'').toLowerCase().includes(q));
-if(!found.length){box.innerHTML='<div style="background:#fff;border-radius:10px;padding:12px 14px;color:#4f5d6b">Nie znaleziono opony o takim numerze.</div>';return;}
-box.innerHTML=found.map(t=>`<div style="background:#fff;border-radius:10px;padding:14px;color:#17202a;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><b>Numer: ${esc(t.serial)}</b><br><span style="color:#176b5b;font-weight:750">Lokalizacja: ${esc(t.location)}</span>${t.brand?`<br><span style="color:#4f5d6b">Marka: ${esc(t.brand)}</span>`:''}${t.size?`<br><span style="color:#4f5d6b">Rozmiar: ${esc(t.size)}</span>`:''}<br><span style="color:#4f5d6b">Status: ${esc(t.status)}</span></div><button type="button" class="btn danger" data-quick-delete="${esc(t.id)}">Usuń oponę</button></div></div>`).join('');
 }
 $('#quickResult').addEventListener('click',async function(e){const btn=e.target.closest('[data-quick-delete]');if(!btn)return;const t=tires.find(x=>x.id===btn.dataset.quickDelete);if(!t)return;if(await showAppConfirm('Czy na pewno usunąć oponę '+t.serial+'?',{title:'Usuń oponę',confirmText:'Usuń'})){try{setSyncStatus('Usuwanie opony…');await deleteRemote(t.serial);await syncFromCloud({allowMigration:false});quickSearch();showAppToast('Usunięto');}catch(err){showAppToast('Nie udało się usunąć opony: '+err.message,'error');}}});
 $('#quickBtn')?.addEventListener('click',quickSearch);
 $('#quickSearch')?.addEventListener('input',quickSearch);
 $('#quickSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();quickSearch();}});
-
 $('#backupBtn')?.addEventListener('click',downloadBackup);
 $('#refreshBtn')?.addEventListener('click',()=>syncFromCloud({allowMigration:false}));
 $('#restoreBtn')?.addEventListener('click',()=>$('#restoreFile').click());
