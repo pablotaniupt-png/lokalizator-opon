@@ -430,20 +430,47 @@ function downloadBackup(){
 }
 
 
+const PIN_KEY = 'lokalizator_opon_pin_v1';
+
+function getMagazynPin(forceAsk=false){
+  let pin = localStorage.getItem(PIN_KEY) || '';
+  if(!pin || forceAsk){
+    const entered = window.prompt('Podaj kod dostępu (PIN) do magazynu:');
+    if(entered !== null && entered.trim()){
+      pin = entered.trim();
+      localStorage.setItem(PIN_KEY, pin);
+    }
+  }
+  return pin;
+}
+
 function jsonp(params, timeout=15000){
   return new Promise((resolve,reject)=>{
+    const pin = getMagazynPin(false);
     const callback='__lokalizatorOpon_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
     const script=document.createElement('script');
     let finished=false;
     const cleanup=()=>{delete window[callback];script.remove();clearTimeout(timer);};
     const timer=setTimeout(()=>{if(finished)return;finished=true;cleanup();reject(new Error('Przekroczono czas połączenia z Google Sheets.'));},timeout);
-    window[callback]=(data)=>{if(finished)return;finished=true;cleanup();resolve(data);};
+    window[callback]=(data)=>{
+      if(finished)return;
+      finished=true;
+      cleanup();
+      if(data && data.error && String(data.error).includes('PIN magazynu')){
+        localStorage.removeItem(PIN_KEY);
+        showAppToast('Nieprawidłowy PIN magazynu — odśwież stronę i wpisz poprawny kod.','error');
+        reject(new Error(data.error));
+        return;
+      }
+      resolve(data);
+    };
     script.onerror=()=>{if(finished)return;finished=true;cleanup();reject(new Error('Nie udało się połączyć z Google Sheets.'));};
-    const query=new URLSearchParams({...params,callback,ts:String(Date.now())});
+    const query=new URLSearchParams({...params, pin, callback, ts:String(Date.now())});
     script.src=API_URL+'?'+query.toString();
     document.head.appendChild(script);
   });
 }
+
 
 async function apiGet(){
   const data=await jsonp({action:'get'});
