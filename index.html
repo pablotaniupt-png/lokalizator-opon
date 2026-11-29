@@ -562,44 +562,65 @@ function normalizeStyleKey(st){
   return digits ? 'st_'+digits : raw;
 }
 
+function buildMixSelectionForList(list){
+  const isFront=r=>/prz[oó]d|front|\bva\b/i.test(r.notes+' '+r.size);
+  const isRear=r=>/ty[lł]|rear|\bha\b/i.test(r.notes+' '+r.size);
+
+  const fronts=list.filter(isFront);
+  const rears=list.filter(isRear);
+  const frontSum=fronts.reduce((s,r)=>s+r.quantity,0);
+  const rearSum=rears.reduce((s,r)=>s+r.quantity,0);
+
+  if(frontSum>=2 && rearSum>=2){
+    const plan=[];
+    let needF=2;
+    for(const r of fronts){
+      if(needF<=0) break;
+      const take=Math.min(r.quantity, needF);
+      plan.push({rim:r, takeQty:take});
+      needF-=take;
+    }
+    let needR=2;
+    for(const r of rears){
+      if(needR<=0) break;
+      const take=Math.min(r.quantity, needR);
+      plan.push({rim:r, takeQty:take});
+      needR-=take;
+    }
+    return plan;
+  }
+
+  const total=list.reduce((s,r)=>s+r.quantity,0);
+  if(total>=4){
+    const plan=[];
+    let need=4;
+    for(const r of list){
+      if(need<=0) break;
+      const take=Math.min(r.quantity, need);
+      plan.push({rim:r, takeQty:take});
+      need-=take;
+    }
+    return plan;
+  }
+  return null;
+}
+
 function getLooseMixCompleteMap(){
   const map=new Map();
   const byStyle=new Map();
   rims.forEach(r=>{
     const cid=String(r.completeId||'').trim().toUpperCase();
-    // Pomijamy tylko wpisy już przypisane do pełnego kompletu (np. K1, K2)
-    if(/^K\d+$/i.test(cid) || !r.styling || r.quantity<=0) return;
+    if(/^K\d+$/i.test(cid) || !r.styling || r.quantity<=0 || r.quantity>=4) return;
     const key=normalizeStyleKey(r.styling);
     if(!byStyle.has(key)) byStyle.set(key,[]);
     byStyle.get(key).push(r);
   });
 
   byStyle.forEach(list=>{
-    // 1. Priorytet: 2 Przód + 2 Tył
-    const frontItems=list.filter(r=>r.quantity===2 && /prz[oó]d|front|\bva\b/i.test(r.notes+' '+r.size));
-    const rearItems=list.filter(r=>r.quantity===2 && /ty[lł]|rear|\bha\b/i.test(r.notes+' '+r.size));
-    if(frontItems.length && rearItems.length){
-      const pair=[frontItems[0], rearItems[0]];
-      pair.forEach(item=>map.set(item.id, pair));
-      return;
-    }
-
-    // 2. Dowolne wpisy z tego samego Stylingu (niepełne, czyli < 4 szt.), które razem sumują się do 4 szt. (np. 2+2, 2+1+1, 3+1, 1+1+1+1)
-    const partial=list.filter(r=>r.quantity>0 && r.quantity<4);
-    const totalQty=partial.reduce((sum,r)=>sum+r.quantity,0);
-    if(totalQty>=4 && partial.length>=2){
-      let acc=0;
-      const group=[];
-      for(const item of partial){
-        if(acc + item.quantity <= 4){
-          group.push(item);
-          acc += item.quantity;
-        }
-        if(acc===4) break;
-      }
-      if(acc===4 && group.length>=2){
-        group.forEach(item=>map.set(item.id, group));
-      }
+    if(list.length<2) return;
+    const plan=buildMixSelectionForList(list);
+    if(plan && plan.length>=2){
+      list.forEach(item=>map.set(item.id, plan));
     }
   });
   return map;
@@ -884,36 +905,40 @@ $('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
 
 let pendingMixCompletePlan = null;
 
-function openMixCompleteDialog(itemsToCombine, stylingLabel){
+function openMixCompleteDialog(planItems, stylingLabel){
   const nextK = getNextRimSetIds().nextK;
-  const oldLocs = [...new Set(itemsToCombine.map(r => r.location).filter(Boolean))];
-  const summaryLines = itemsToCombine.map(r =>
-    `• <b>${esc(r.quantity)} szt.</b> — ${esc(r.size || 'bez rozmiaru')} ${r.productNumber ? '(' + esc(r.productNumber) + ')' : ''} → obecny regał: <b>${esc(r.location)}</b> ${r.notes ? '<span style="color:#66727f">(' + esc(r.notes) + ')</span>' : ''}`
-  ).join('<br>');
+  const oldLocs = [...new Set(planItems.map(p => p.rim.location).filter(Boolean))];
+  const summaryLines = planItems.map(p => {
+    const r = p.rim;
+    const partialInfo = p.takeQty < r.quantity ? ` (z ${r.quantity} szt. — <b>${r.quantity - p.takeQty} szt. zostaje</b> na regale ${esc(r.location)})` : '';
+    return `• <b>${esc(p.takeQty)} szt.</b>${partialInfo} — ${esc(r.size || 'bez rozmiaru')} ${r.productNumber ? '(' + esc(r.productNumber) + ')' : ''} → obecny regał: <b>${esc(r.location)}</b> ${r.notes ? '<span style="color:#66727f">(' + esc(r.notes) + ')</span>' : ''}`;
+  }).join('<br>');
 
   pendingMixCompletePlan = {
-    items: itemsToCombine,
+    planItems: planItems,
     completeId: nextK,
     oldLocationsText: oldLocs.join(' + ')
   };
 
   $('#completeMixTargetId').textContent = nextK;
   $('#completeMixDetails').innerHTML = `
-    Znalazłem 4 sztuki dla <b>${esc(stylingLabel || 'kompletu mieszanego')}</b>:<br><br>
+    Znalazłem komplet 4 sztuk dla <b>${esc(stylingLabel || 'kompletu')}</b>:<br><br>
     ${summaryLines}<br><br>
-    Po potwierdzeniu wszystkie sztuki otrzymają <b>ID Kompletu: ${esc(nextK)}</b>, zostaną przeniesione na nowy wspólny regał, a w ich uwagach zapiszę poprzednie lokalizacje (<b>Zebrano z: ${esc(oldLocs.join(' + '))}</b>).
+    Po potwierdzeniu te 4 sztuki otrzymają <b>ID Kompletu: ${esc(nextK)}</b>, zostaną przeniesione na nowy wspólny regał, a w ich uwagach zapiszę poprzednie lokalizacje (<b>Zebrano z: ${esc(oldLocs.join(' + '))}</b>).
   `;
-  $('#completeMixNewLocation').value = oldLocs.length === 1 ? oldLocs[0] : '';
+  $('#completeMixNewLocation').value = oldLocs.length === 1 ? oldLocs : '';
   $('#completeMixModal').classList.add('open');
   setTimeout(() => $('#completeMixNewLocation')?.focus(), 50);
 }
 
 function checkAndPromptMixedComplete(savedRim){
-  if(!savedRim || savedRim.completeId) return;
-  const looseMixMap = getLooseMixCompleteMap();
-  const group = looseMixMap.get(savedRim.id);
-  if(group && group.length){
-    openMixCompleteDialog(group, savedRim.styling || group[0].styling);
+  if(!savedRim) return;
+  const cid=String(savedRim.completeId||'').trim().toUpperCase();
+  if(/^K\d+$/i.test(cid)) return;
+  const looseMixMap=getLooseMixCompleteMap();
+  const plan=looseMixMap.get(savedRim.id);
+  if(plan && plan.length>=2){
+    openMixCompleteDialog(plan, savedRim.styling || plan.rim.styling);
   }
 }
 
@@ -938,18 +963,40 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   const btn = this;
   btn.disabled = true;
   try{
-    const { items, completeId, oldLocationsText } = pendingMixCompletePlan;
+    const { planItems, completeId, oldLocationsText } = pendingMixCompletePlan;
     const collectedNote = oldLocationsText ? `Zebrano z: ${oldLocationsText}` : '';
-    for(const item of items){
+    for(const p of planItems){
+      const item = p.rim;
       const mergedNotes = [item.notes, collectedNote].filter(Boolean).join(' • ');
-      const updated = normalizeRim({
-        ...item,
-        completeId: completeId,
-        location: newLoc,
-        notes: mergedNotes,
-        updatedAt: new Date().toISOString()
-      });
-      await apiPostRim({ action: 'updateRim', rim: updated });
+      if(p.takeQty >= item.quantity){
+        const updated = normalizeRim({
+          ...item,
+          completeId: completeId,
+          location: newLoc,
+          notes: mergedNotes,
+          updatedAt: new Date().toISOString()
+        });
+        await apiPostRim({ action: 'updateRim', rim: updated });
+      } else {
+        const remaining = normalizeRim({
+          ...item,
+          quantity: item.quantity - p.takeQty,
+          updatedAt: new Date().toISOString()
+        });
+        await apiPostRim({ action: 'updateRim', rim: remaining });
+
+        const movedPart = normalizeRim({
+          ...item,
+          id: uid(),
+          completeId: completeId,
+          quantity: p.takeQty,
+          location: newLoc,
+          notes: mergedNotes,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        });
+        await apiPostRim({ action: 'addRim', rim: movedPart });
+      }
     }
     pendingMixCompletePlan = null;
     $('#completeMixModal').classList.remove('open');
@@ -977,8 +1024,8 @@ $('#rimForm').addEventListener('submit',async function(e){
 $('#rimRows').addEventListener('click',async function(e){
     const mixLink=e.target.closest('[data-rim-mix-link]');
   if(mixLink){
-    const group=getLooseMixCompleteMap().get(mixLink.dataset.rimMixLink);
-    if(group&&group.length)openMixCompleteDialog(group,group[0].styling);
+    const plan=getLooseMixCompleteMap().get(mixLink.dataset.rimMixLink);
+    if(plan&&plan.length)openMixCompleteDialog(plan,plan.rim.styling);
     return;
   }
   const edit=e.target.closest('[data-rim-edit]');
