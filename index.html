@@ -1332,7 +1332,6 @@ function normalizeTire(t){
 
 function loadLocal(){
   try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
-try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
 }
 function normalizeRim(r){
   return {
