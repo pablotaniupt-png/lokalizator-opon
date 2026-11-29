@@ -167,7 +167,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="field full"><label>Uwagi</label><textarea id="quickRimNotes" rows="2" placeholder="Opcjonalne informacje"></textarea></div>
 </div>
 <div class="actions"><button class="btn" type="button" id="saveAndAddSecondAxleBtn" style="padding:12px 16px;font-weight:700;border-color:#176b5b;color:#176b5b">+ Zapisz i dodaj 2. oś</button>
-<button class="btn primary save-main" type="submit">+ Zapisz felgi</button>
 
 <div class="label" style="text-align:right;margin-top:8px">Wymagane są tylko ilość i lokalizacja. Styling, rozmiar, numer OEM i uwagi są opcjonalne.</div>
 </form>
@@ -228,11 +227,26 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 <div class="actions"><button type="button" class="btn" id="cancelRim">Anuluj</button><button class="btn primary save-main" type="submit">Zapisz zmiany</button></div>
 </form></div></div>
+<div class="modal" id="completeMixModal">
+  <div class="modal-box" style="width:min(540px,100%)">
+    <div class="modal-head">
+      <h3 style="color:#0f5145">★ Powstał pełny komplet mieszany!</h3>
+      <button class="close" id="closeCompleteMixModal" type="button">×</button>
+    </div>
+    <div id="completeMixDetails" style="font-size:14px;line-height:1.55;color:#18212b;margin-bottom:14px"></div>
+    <div class="field">
+      <label>Nowa wspólna lokalizacja całego kompletu <span id="completeMixTargetId" class="badge"></span> *</label>
+      <input id="completeMixNewLocation" list="rimLocationSuggestions" placeholder="np. A1/1/3" required>
+    </div>
+    <div class="actions" style="margin-top:18px">
+      <button type="button" class="btn" id="skipCompleteMixBtn">Później (zostaw osobno)</button>
+      <button type="button" class="btn primary save-main" id="confirmCompleteMixBtn">★ Utwórz komplet</button>
+    </div>
+  </div>
+</div>
 
 <script>
-const API_URL = "https://" +
-  "script.google." +
-  "com/macros/s/AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA/exec";
+const API_URL="https://script."+"://google.com";
 let syncBusy=false;
 const TKEY='lokalizator_opon_tires_v1';
 const RKEY='lokalizator_opon_rims_v1';
@@ -820,6 +834,143 @@ $('#quickRimForm').addEventListener('submit',async function(e){
 
 $('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
   await handleQuickRimSubmit(true);
+});
+let pendingMixCompletePlan = null;
+
+function checkAndPromptMixedComplete(savedRim){
+  const stDigits = String(savedRim.styling || '').replace(/\D/g, '');
+  if(!stDigits) return;
+
+  // Pobieramy wszystkie wolne (nieprzypisane do K...) felgi tego Stylingu
+  const freeItems = (rims || []).filter(r => {
+    const rSt = String(r.styling || '').replace(/\D/g, '');
+    const cid = String(r.completeId || '').trim().toUpperCase();
+    return rSt === stDigits && !/^K\d+$/.test(cid) && (Number(r.quantity) || 0) > 0;
+  });
+
+  // Dzielimy na Przód i Tył (po uwagach lub szerokości)
+  const frontItems = freeItems.filter(r => /prz[oó]d/i.test(r.notes || ''));
+  const rearItems = freeItems.filter(r => /ty[łl]/i.test(r.notes || ''));
+
+  const frontTotal = frontItems.reduce((s, r) => s + Number(r.quantity), 0);
+  const rearTotal = rearItems.reduce((s, r) => s + Number(r.quantity), 0);
+
+  if(frontTotal < 2 || rearTotal < 2) return; // Brakuje jeszcze do pełnych 2 Przód + 2 Tył
+
+  const nextK = getNextRimSetIds().nextK;
+  // Wybieramy konkretne pozycje do pobrania (po 2 szt. na oś)
+  const pickTwo = (items) => {
+    let need = 2;
+    const picks = [];
+    for(const item of items){
+      if(need <= 0) break;
+      const take = Math.min(need, Number(item.quantity));
+      picks.push({ rim: item, take });
+      need -= take;
+    }
+    return picks;
+  };
+
+  const frontPicks = pickTwo(frontItems);
+  const rearPicks = pickTwo(rearItems);
+  const allPicks = [...frontPicks, ...rearPicks];
+
+  // Sprawdzamy, skąd trzeba zebrać sztuki
+  const locationsSet = [...new Set(allPicks.map(p => p.rim.location))];
+  const suggestedLoc = savedRim.location || locationsSet;
+
+  pendingMixCompletePlan = { nextK, styling: savedRim.styling, frontPicks, rearPicks, allPicks };
+
+  const gatherListHtml = allPicks.map(p =>
+    `<li><b>${p.take} szt.</b> (${esc(p.rim.notes || p.rim.size)}) — zabierz z regału: <b style="color:#b42318">${esc(p.rim.location)}</b></li>`
+  ).join('');
+
+  $('#completeMixTargetId').textContent = nextK;
+  $('#completeMixDetails').innerHTML = `
+    <p style="margin:0 0 8px">Masz już komplet <b>2 Przód + 2 Tył</b> dla <b>Styling ${esc(savedRim.styling)}</b>!</p>
+    <div style="background:#fff8eb;border:1px solid #f5c26b;border-radius:10px;padding:10px 12px;margin-bottom:8px">
+      <div style="font-weight:700;color:#9a5b00;margin-bottom:4px">📦 Przypomnienie — zbierz sztuki w jedno miejsce:</div>
+      <ul style="margin:0;padding-left:18px">${gatherListHtml}</ul>
+    </div>
+  `;
+  $('#completeMixNewLocation').value = suggestedLoc;
+  $('#confirmCompleteMixBtn').textContent = `★ Utwórz komplet ${nextK}`;
+  $('#completeMixModal').classList.add('open');
+}
+$('#closeCompleteMixModal')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
+$('#skipCompleteMixBtn')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
+
+$('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
+  if(!pendingMixCompletePlan) return;
+  const newLoc = $('#completeMixNewLocation').value.trim();
+  if(!newLoc){
+    showAppToast('Wpisz nową wspólną lokalizację kompletu.','error');
+    return;
+  }
+
+  const btn = this;
+  btn.disabled = true;
+  const { nextK, frontPicks, rearPicks, allPicks } = pendingMixCompletePlan;
+
+  try{
+    $('#rimSyncStatus').textContent = `Tworzenie kompletu ${nextK}…`;
+
+    // 1. Odejmujemy lub usuwamy pobrane sztuki ze starych regałów
+    for(const p of allPicks){
+      const left = Number(p.rim.quantity) - p.take;
+      if(left <= 0){
+        await apiPostRim({ action: 'deleteRim', id: p.rim.id });
+      } else {
+        await apiPostRim({
+          action: 'updateRim',
+          rim: { ...p.rim, quantity: left, updatedAt: new Date().toISOString() }
+        });
+      }
+    }
+
+    // 2. Zapisujemy czysto 2 osie kompletu (2 Przód + 2 Tył) w nowej wspólnej lokalizacji
+    const fBase = frontPicks.rim;
+    const rBase = rearPicks.rim;
+    await apiPostRim({
+      action: 'addRim',
+      rim: normalizeRim({
+        id: uid(),
+        completeId: nextK,
+        styling: fBase.styling,
+        size: fBase.size,
+        productNumber: fBase.productNumber,
+        quantity: 2,
+        location: newLoc,
+        notes: fBase.notes,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      })
+    });
+    await apiPostRim({
+      action: 'addRim',
+      rim: normalizeRim({
+        id: uid(),
+        completeId: nextK,
+        styling: rBase.styling,
+        size: rBase.size,
+        productNumber: rBase.productNumber,
+        quantity: 2,
+        location: newLoc,
+        notes: rBase.notes,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      })
+    });
+
+    pendingMixCompletePlan = null;
+    $('#completeMixModal').classList.remove('open');
+    await syncRimsFromCloud({ silent: true });
+    showAppToast(`Utworzono komplet ${nextK} w lokalizacji ${newLoc}!`);
+  } catch(err){
+    showAppToast('Błąd tworzenia kompletu: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 $('#rimForm').addEventListener('submit',async function(e){
