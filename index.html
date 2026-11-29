@@ -1353,6 +1353,7 @@ function showAppToast(message='Zapisano',type='success'){
   clearTimeout(appToastTimer);
   const duration=type==='error'?4600:(type==='info'?3300:2200);
   appToastTimer=setTimeout(()=>toast.classList.remove('show'),duration);
+}
 const toast=$('#appToast');if(!toast)return;
 toast.textContent=message;
 toast.classList.remove('success','error','info');
