@@ -1287,10 +1287,8 @@ function finishAppConfirm(result){
   const overlay=$('#appConfirm');
   if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}
   if(appConfirmResolver){const resolve=appConfirmResolver;appConfirmResolver=null;resolve(!!result);}
-const overlay=$('#appConfirm');
-if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}
-if(appConfirmResolver){const resolve=appConfirmResolver;appConfirmResolver=null;resolve(!!result);}
 }
+
 function showAppConfirm(message,options={}){
   const overlay=$('#appConfirm');
   if(!overlay)return Promise.resolve(false);
