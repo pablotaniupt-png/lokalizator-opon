@@ -835,6 +835,11 @@ $('#quickRimForm').addEventListener('submit',async function(e){
 $('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
   await handleQuickRimSubmit(true);
 });
+function checkMatchingRimInStock(){
+  const box = $('#rimSetMatchSuggestion');
+  if(box){ box.style.display = 'none'; box.innerHTML = ''; }
+}
+
 let pendingMixCompletePlan = null;
 
 function checkAndPromptMixedComplete(savedRim){
@@ -848,17 +853,17 @@ function checkAndPromptMixedComplete(savedRim){
     return rSt === stDigits && !/^K\d+$/.test(cid) && (Number(r.quantity) || 0) > 0;
   });
 
-  // Dzielimy na Przód i Tył (po uwagach lub szerokości)
+  // Dzielimy na Przód i Tył po słowach Przód/Tył w uwagach
   const frontItems = freeItems.filter(r => /prz[oó]d/i.test(r.notes || ''));
   const rearItems = freeItems.filter(r => /ty[łl]/i.test(r.notes || ''));
 
   const frontTotal = frontItems.reduce((s, r) => s + Number(r.quantity), 0);
   const rearTotal = rearItems.reduce((s, r) => s + Number(r.quantity), 0);
 
-  if(frontTotal < 2 || rearTotal < 2) return; // Brakuje jeszcze do pełnych 2 Przód + 2 Tył
+  if(frontTotal < 2 || rearTotal < 2) return;
 
   const nextK = getNextRimSetIds().nextK;
-  // Wybieramy konkretne pozycje do pobrania (po 2 szt. na oś)
+
   const pickTwo = (items) => {
     let need = 2;
     const picks = [];
@@ -875,9 +880,7 @@ function checkAndPromptMixedComplete(savedRim){
   const rearPicks = pickTwo(rearItems);
   const allPicks = [...frontPicks, ...rearPicks];
 
-  // Sprawdzamy, skąd trzeba zebrać sztuki
-  const locationsSet = [...new Set(allPicks.map(p => p.rim.location))];
-  const suggestedLoc = savedRim.location || locationsSet;
+  const suggestedLoc = savedRim.location || (allPicks[0] ? allPicks[0].rim.location : '');
 
   pendingMixCompletePlan = { nextK, styling: savedRim.styling, frontPicks, rearPicks, allPicks };
 
@@ -885,18 +888,27 @@ function checkAndPromptMixedComplete(savedRim){
     `<li><b>${p.take} szt.</b> (${esc(p.rim.notes || p.rim.size)}) — zabierz z regału: <b style="color:#b42318">${esc(p.rim.location)}</b></li>`
   ).join('');
 
-  $('#completeMixTargetId').textContent = nextK;
-  $('#completeMixDetails').innerHTML = `
-    <p style="margin:0 0 8px">Masz już komplet <b>2 Przód + 2 Tył</b> dla <b>Styling ${esc(savedRim.styling)}</b>!</p>
+  const targetBadge = $('#completeMixTargetId');
+  const detailsBox = $('#completeMixDetails');
+  const locInput = $('#completeMixNewLocation');
+  const confirmBtn = $('#confirmCompleteMixBtn');
+  const modal = $('#completeMixModal');
+
+  if(!modal || !detailsBox || !locInput || !confirmBtn) return;
+
+  if(targetBadge) targetBadge.textContent = nextK;
+  detailsBox.innerHTML = `
+    <p style="margin:0 0 8px">Masz już pełny komplet <b>2 Przód + 2 Tył</b> dla <b>Styling ${esc(savedRim.styling)}</b>!</p>
     <div style="background:#fff8eb;border:1px solid #f5c26b;border-radius:10px;padding:10px 12px;margin-bottom:8px">
       <div style="font-weight:700;color:#9a5b00;margin-bottom:4px">📦 Przypomnienie — zbierz sztuki w jedno miejsce:</div>
       <ul style="margin:0;padding-left:18px">${gatherListHtml}</ul>
     </div>
   `;
-  $('#completeMixNewLocation').value = suggestedLoc;
-  $('#confirmCompleteMixBtn').textContent = `★ Utwórz komplet ${nextK}`;
-  $('#completeMixModal').classList.add('open');
+  locInput.value = suggestedLoc;
+  confirmBtn.textContent = `★ Utwórz komplet ${nextK}`;
+  modal.classList.add('open');
 }
+
 $('#closeCompleteMixModal')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
 $('#skipCompleteMixBtn')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
 
@@ -915,7 +927,6 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   try{
     $('#rimSyncStatus').textContent = `Tworzenie kompletu ${nextK}…`;
 
-    // 1. Odejmujemy lub usuwamy pobrane sztuki ze starych regałów
     for(const p of allPicks){
       const left = Number(p.rim.quantity) - p.take;
       if(left <= 0){
@@ -928,9 +939,8 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
       }
     }
 
-    // 2. Zapisujemy czysto 2 osie kompletu (2 Przód + 2 Tył) w nowej wspólnej lokalizacji
-    const fBase = frontPicks.rim;
-    const rBase = rearPicks.rim;
+    const fBase = frontPicks[0].rim;
+    const rBase = rearPicks[0].rim;
     await apiPostRim({
       action: 'addRim',
       rim: normalizeRim({
@@ -972,7 +982,6 @@ $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
     btn.disabled = false;
   }
 });
-
 $('#rimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
