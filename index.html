@@ -1414,6 +1414,7 @@ function jsonp(params, timeout=15000){
     script.src=API_URL+'?'+query.toString();
     document.head.appendChild(script);
   });
+}
 return new Promise((resolve,reject)=>{
 const callback='__lokalizatorOpon_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
 const script=document.createElement('script');
@@ -1432,9 +1433,6 @@ async function apiGet(){
   const data=await jsonp({action:'get'});
   if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy.');
   return data.map(normalizeTire).filter(t=>t.serial);
-const data=await jsonp({action:'get'});
-if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy.');
-return data.map(normalizeTire).filter(t=>t.serial);
 }
 async function apiPost(payload){
   const params={action:payload.action||''};
@@ -1450,28 +1448,12 @@ async function apiPost(payload){
   const data=await jsonp(params);
   if(!data || !data.success)throw new Error(data?.error||'Błąd operacji.');
   return data;
-const params={action:payload.action||''};
-if(payload.tire){
-params.serial=String(payload.tire.serial||'');
-params.brand=String(payload.tire.brand||'');
-params.size=String(payload.tire.size||'');
-params.location=String(payload.tire.location||'');
-params.status=String(payload.tire.status||'');
-params.notes=String(payload.tire.notes||'');
-}
-if(payload.serial)params.serial=String(payload.serial);
-const data=await jsonp(params);
-if(!data || !data.success)throw new Error(data?.error||'Błąd operacji.');
-return data;
 }
 
 async function apiGetRims(){
   const data=await jsonp({action:'getRims'});
   if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy felg.');
   return data.map(normalizeRim).filter(r=>r.id&&r.location);
-const data=await jsonp({action:'getRims'});
-if(!Array.isArray(data))throw new Error('Nieprawidłowa odpowiedź bazy felg.');
-return data.map(normalizeRim).filter(r=>r.id&&r.location);
 }
 async function apiPostRim(payload){
   const params={action:payload.action||''};
@@ -1489,21 +1471,6 @@ async function apiPostRim(payload){
   const data=await jsonp(params);
   if(!data||!data.success)throw new Error(data?.error||'Błąd operacji na felgach.');
   return data;
-const params={action:payload.action||''};
-if(payload.rim){
-params.id=String(payload.rim.id||'');
-params.completeId=String(payload.rim.completeId||'');
-params.styling=String(payload.rim.styling||'');
-params.size=String(payload.rim.size||'');
-params.productNumber=String(payload.rim.productNumber||'');
-params.quantity=String(payload.rim.quantity||'');
-params.location=String(payload.rim.location||'');
-params.notes=String(payload.rim.notes||'');
-}
-if(payload.id)params.id=String(payload.id);
-const data=await jsonp(params);
-if(!data||!data.success)throw new Error(data?.error||'Błąd operacji na felgach.');
-return data;
 }
 async function syncRimsFromCloud(options={}){
   if(rimSyncBusy)return;
@@ -1524,26 +1491,7 @@ async function syncRimsFromCloud(options={}){
     if(status){status.textContent='Brak połączenia z bazą felg. Pokazuję ostatnią lokalną kopię.';status.style.color='var(--muted)';}
     return false;
   }finally{rimSyncBusy=false;}
-if(rimSyncBusy)return;
-rimSyncBusy=true;
-const status=$('#rimSyncStatus');
-if(status&&!options.silent)status.textContent='Pobieranie felg z Google Sheets…';
-try{
-const remote=await apiGetRims();
-rims=remote;
-saveRimsLocal();
-saveInternalBackup();
-renderRims();
-if(status){status.textContent='Połączono ze wspólną bazą felg • '+rims.length+' wpisów';status.style.color='var(--accent)';}
-return true;
-}catch(e){
-console.error(e);
-renderRims();
-if(status){status.textContent='Brak połączenia z bazą felg. Pokazuję ostatnią lokalną kopię.';status.style.color='var(--muted)';}
-return false;
-}finally{rimSyncBusy=false;}
 }
-
 async function syncFromCloud(options={}){
   if(syncBusy)return;
   syncBusy=true;
@@ -1565,26 +1513,6 @@ async function syncFromCloud(options={}){
     render();
     setSyncStatus('Brak połączenia z Google Sheets. Pokazuję ostatnią lokalną kopię.');
   }finally{syncBusy=false;}
-if(syncBusy)return;
-syncBusy=true;
-if(!options.silent)setSyncStatus('Pobieranie danych z Google Sheets…');
-try{
-const remote=await apiGet();
-if(remote.length===0 && tires.length>0 && options.allowMigration!==false){
-setSyncStatus('Wspólna baza jest pusta. Przenoszę dane z tego urządzenia…');
-for(const t of tires)await apiPost({action:'add',tire:t});
-const migrated=await apiGet();
-tires=migrated;saveLocal();saveInternalBackup();render();
-setSyncStatus('Połączono. Dane zostały przeniesione do wspólnej bazy.',true);
-return;
-}
-tires=remote;saveLocal();saveInternalBackup();render();
-setSyncStatus('Połączono z Google Sheets • '+tires.length+' opon • synchronizacja co 60 s',true);
-}catch(e){
-console.error(e);
-render();
-setSyncStatus('Brak połączenia z Google Sheets. Pokazuję ostatnią lokalną kopię.');
-}finally{syncBusy=false;}
 }
 
 async function addRemote(tire){await apiPost({action:'add',tire});}
@@ -1613,25 +1541,8 @@ function render(){
   $('#tireRows').innerHTML=rows.length?rows.map(t=>`<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${esc(t.location)}</td><td><span class="badge">${esc(t.status)}</span></td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
   const dl=$('#locationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
-const locs=locations();
-const selectedLocation=$('#filterLocation').value;
-const selectedStatus=$('#filterStatus').value;
-$('#statTotal').textContent=tires.length;
-$('#statStock').textContent=tires.filter(t=>t.status==='Na magazynie').length;
-$('#statLocations').textContent=locs.length;
-$('#statRecent').textContent=tires.filter(t=>Date.now()-new Date(t.createdAt).getTime()<7*864e5).length;
-$('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
-if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
-if([...$('#filterStatus').options].some(o=>o.value===selectedStatus))$('#filterStatus').value=selectedStatus;
-const q=$('#search').value.trim().toLowerCase(),fl=$('#filterLocation').value,fs=$('#filterStatus').value;
-const rows=tires.filter(t=>{
-const text=[t.serial,t.brand,t.size,t.location,t.notes].join(' ').toLowerCase();
-return(!q||text.includes(q))&&(!fl||t.location===fl)&&(!fs||t.status===fs);
-});
-$('#tireRows').innerHTML=rows.length?rows.map(t=>`<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${esc(t.location)}</td><td><span class="badge">${esc(t.status)}</span></td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
-const dl=$('#locationSuggestions');
-if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
 }
+
 
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
 
