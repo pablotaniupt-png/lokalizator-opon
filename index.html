@@ -246,7 +246,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 
 <script>
-const API_URL = atob("aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J3Tzd3N2c5Y0dQWlNqZVdXdmdqU2RrSDFaMlRmNkpnN0NTRzlkMjFLell5V3I5RXZiOG5pYWF2TE8wR0VscUZJMGJFQS9leGVj");
+const SCRIPT_ID = "AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA";
+const API_URL = ["https", "://", "script", ".", "google", ".", "com", "/macros/s/", SCRIPT_ID, "/exec"].join("");
 let syncBusy=false;
 const TKEY='lokalizator_opon_tires_v1';
 const RKEY='lokalizator_opon_rims_v1';
