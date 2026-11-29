@@ -521,16 +521,13 @@ function renderRims(){
 
 let pendingLinkRimIds = [];
 
-function checkMatchingRimInStock(){
-  const box = $('#rimSetMatchSuggestion');
-  if(!box) return;
-  pendingLinkRimIds = [];
-
   const stDigits = String($('#quickRimStyling')?.value || '').replace(/\D/g, '');
   const size = String($('#quickRimSize')?.value || '').trim().toLowerCase();
+  const notes = String($('#quickRimNotes')?.value || '').trim().toLowerCase();
+  const fullSpecNew = (size + ' ' + notes).trim();
   const qtyNew = Math.max(1, Number($('#quickRimQuantity')?.value) || 1);
 
-  if(!stDigits || !size){
+  if(!stDigits || !fullSpecNew){
     box.style.display = 'none';
     box.innerHTML = '';
     return;
@@ -540,8 +537,8 @@ function checkMatchingRimInStock(){
     const rSt = String(r.styling || '').replace(/\D/g, '');
     if(!rSt || rSt !== stDigits) return false;
 
-    const rSize = String(r.size || '').trim().toLowerCase();
-    if(!rSize || rSize === size) return false;
+    const rFullSpec = (String(r.size || '') + ' ' + String(r.notes || '')).trim().toLowerCase();
+    if(!rFullSpec || rFullSpec === fullSpecNew) return false; // odrzucamy identyczną oś
 
     const cid = String(r.completeId || '').trim().toUpperCase();
     if(!cid) return true;
@@ -557,7 +554,15 @@ function checkMatchingRimInStock(){
     return;
   }
 
+  // Preferujemy wpis na magazynie, który razem z nową ilością daje pełne 4 szt. (np. 2 + 2)
+  candidates.sort((a, b) => {
+    const diffA = Math.abs((Number(a.quantity) || 0) + qtyNew - 4);
+    const diffB = Math.abs((Number(b.quantity) || 0) + qtyNew - 4);
+    return diffA - diffB;
+  });
+
   const [match] = candidates;
+
   const totalQty = (Number(match.quantity) || 0) + qtyNew;
   const existingCid = String(match.completeId || '').trim();
   const hasExistingK = Boolean(existingCid && /^K\d+$/i.test(existingCid));
