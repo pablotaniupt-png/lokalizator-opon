@@ -521,7 +521,13 @@ function renderRims(){
 
 let pendingLinkRimIds = [];
 
-  const stDigits = String($('#quickRimStyling')?.value || '').replace(/\D/g, '');
+function checkMatchingRimInStock(){
+  const box = $('#rimSetMatchSuggestion');
+  if(!box) return;
+  pendingLinkRimIds = [];
+
+ 
+   const stDigits = String($('#quickRimStyling')?.value || '').replace(/\D/g, '');
   const size = String($('#quickRimSize')?.value || '').trim().toLowerCase();
   const notes = String($('#quickRimNotes')?.value || '').trim().toLowerCase();
   const fullSpecNew = (size + ' ' + notes).trim();
