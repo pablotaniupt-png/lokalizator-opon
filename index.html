@@ -1283,14 +1283,6 @@ function showAppToast(message='Zapisano',type='success'){
   const duration=type==='error'?4600:(type==='info'?3300:2200);
   appToastTimer=setTimeout(()=>toast.classList.remove('show'),duration);
 }
-const toast=$('#appToast');if(!toast)return;
-toast.textContent=message;
-toast.classList.remove('success','error','info');
-toast.classList.add(type,'show');
-clearTimeout(appToastTimer);
-const duration=type==='error'?4600:(type==='info'?3300:2200);
-appToastTimer=setTimeout(()=>toast.classList.remove('show'),duration);
-}
 function finishAppConfirm(result){
   const overlay=$('#appConfirm');
   if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}
