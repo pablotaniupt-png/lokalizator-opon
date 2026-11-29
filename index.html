@@ -630,6 +630,59 @@ function renderRims(){
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
   updateNextRimIdHints();
 }
+function openRim(id){
+  const r=rims.find(x=>x.id===id);if(!r)return;
+  $('#editRimId').value=r.id;
+  $('#rimCompleteId').value=r.completeId||'';
+  $('#rimStyling').value=r.styling;
+  $('#rimSize').value=r.size||'';
+  $('#rimProduct').value=r.productNumber;
+  $('#rimQuantity').value=r.quantity;
+  $('#rimLocation').value=r.location;
+  $('#rimNotes').value=r.notes;
+  const optBox=$('#rimStylingOptions');
+  if(optBox){optBox.style.display='none';optBox.innerHTML='';}
+  $('#rimModalTitle').textContent='Edytuj wpis felg';
+  $('#rimModal').classList.add('open');
+}
+function closeRim(){ $('#rimModal').classList.remove('open'); }
+function getNextRimSetIds(){
+  let maxK=0,maxPara=0;
+  (rims||[]).forEach(r=>{
+    const id=String(r.completeId||'').trim().toUpperCase();
+    const mK=id.match(/^K(\d+)$/);
+    if(mK){const [, numStr]=mK;const n=parseInt(numStr,10);if(n>maxK)maxK=n;}
+    const mP=id.match(/^PARA[\s\-_]?(\d+)$/);
+    if(mP){const [, numStr]=mP;const n=parseInt(numStr,10);if(n>maxPara)maxPara=n;}
+  });
+  return {
+    lastK:maxK?'K'+maxK:'brak',
+    lastPara:maxPara?'PARA'+maxPara:'brak',
+    nextK:'K'+(maxK+1),
+    nextPara:'PARA'+(maxPara+1)
+  };
+}
+
+function updateNextRimIdHints(){
+  const info=getNextRimSetIds();
+  const btnK=$('#newRimCompleteId');
+  const btnP=$('#newRimParaId');
+  const hint=$('#rimNextIdInfo');
+  if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
+  if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
+  if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
+}
+
+$('#newRimCompleteId')?.addEventListener('click',()=>{
+  const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
+  $('#quickRimCompleteId').value=next;
+  $('#quickRimCompleteId').focus();
+});
+$('#newRimParaId')?.addEventListener('click',()=>{
+  const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
+  $('#quickRimCompleteId').value=next;
+  $('#quickRimCompleteId').focus();
+});
 
 
 function checkMatchingRimInStock(){ return; }
