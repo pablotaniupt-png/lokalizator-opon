@@ -556,9 +556,42 @@ function render(){
 }
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
 
+function getLooseMixCompleteMap(){
+  const map=new Map();
+  const byStyle=new Map();
+  rims.forEach(r=>{
+    if(r.completeId||!r.styling||r.quantity<=0)return;
+    const key=r.styling.trim().toLowerCase();
+    if(!byStyle.has(key))byStyle.set(key,[]);
+    byStyle.get(key).push(r);
+  });
+  byStyle.forEach(list=>{
+    const frontItems=list.filter(r=>r.quantity===2&&/prz[oó]d|front|\bva\b/i.test(r.notes+' '+r.size));
+    const rearItems=list.filter(r=>r.quantity===2&&/ty[lł]|rear|\bha\b/i.test(r.notes+' '+r.size));
+    if(frontItems.length&&rearItems.length){
+      const pair=[frontItems,rearItems];
+      pair.forEach(item=>map.set(item.id,pair));
+      return;
+    }
+    const twoQty=list.filter(r=>r.quantity===2);
+    if(twoQty.length>=2){
+      const pair=[twoQty,twoQty];
+      pair.forEach(item=>map.set(item.id,pair));
+      return;
+    }
+    const singleItems=list.filter(r=>r.quantity===1);
+    if(singleItems.length>=4){
+      const quad=singleItems.slice(0,4);
+      quad.forEach(item=>map.set(item.id,quad));
+    }
+  });
+  return map;
+}
+
 function renderRims(){
   const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),searchEl=$('#rimSearch');
   if(!rowsEl||!filterEl||!searchEl)return;
+  const looseMixMap=getLooseMixCompleteMap();
   const locs=rimLocations(),selected=filterEl.value;
   filterEl.innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selected))filterEl.value=selected;
@@ -589,64 +622,15 @@ function renderRims(){
     return hay.includes(rawQ);
   });
 
-  rowsEl.innerHTML=filtered.length?filtered.map(r=>`<tr><td>${esc(r.completeId||'—')}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
+  rowsEl.innerHTML=filtered.length?filtered.map(r=>{
+    const mixGroup=looseMixMap.get(r.id);
+    return `<tr><td>${esc(r.completeId||'—')}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions">${mixGroup?`<button type="button" class="btn primary" data-rim-mix-link="${esc(r.id)}" title="Połącz te 4 sztuki w jeden komplet">★ Połącz w komplet</button>`:''}<button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`;
+  }).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
   const dl=$('#rimLocationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
   updateNextRimIdHints();
 }
-function openRim(id){
-  const r=rims.find(x=>x.id===id);if(!r)return;
-  $('#editRimId').value=r.id;
-  $('#rimCompleteId').value=r.completeId||'';
-  $('#rimStyling').value=r.styling;
-  $('#rimSize').value=r.size||'';
-  $('#rimProduct').value=r.productNumber;
-  $('#rimQuantity').value=r.quantity;
-  $('#rimLocation').value=r.location;
-  $('#rimNotes').value=r.notes;
-  const optBox=$('#rimStylingOptions');
-  if(optBox){optBox.style.display='none';optBox.innerHTML='';}
-  $('#rimModalTitle').textContent='Edytuj wpis felg';
-  $('#rimModal').classList.add('open');
-}
-function closeRim(){ $('#rimModal').classList.remove('open'); }
-function getNextRimSetIds(){
-  let maxK=0,maxPara=0;
-  (rims||[]).forEach(r=>{
-    const id=String(r.completeId||'').trim().toUpperCase();
-    const mK=id.match(/^K(\d+)$/);
-    if(mK){const [, numStr]=mK;const n=parseInt(numStr,10);if(n>maxK)maxK=n;}
-    const mP=id.match(/^PARA[\s\-_]?(\d+)$/);
-    if(mP){const [, numStr]=mP;const n=parseInt(numStr,10);if(n>maxPara)maxPara=n;}
-  });
-  return {
-    lastK:maxK?'K'+maxK:'brak',
-    lastPara:maxPara?'PARA'+maxPara:'brak',
-    nextK:'K'+(maxK+1),
-    nextPara:'PARA'+(maxPara+1)
-  };
-}
 
-function updateNextRimIdHints(){
-  const info=getNextRimSetIds();
-  const btnK=$('#newRimCompleteId');
-  const btnP=$('#newRimParaId');
-  const hint=$('#rimNextIdInfo');
-  if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
-  if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
-  if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
-}
-
-$('#newRimCompleteId')?.addEventListener('click',()=>{
-  const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
-  $('#quickRimCompleteId').value=next;
-  $('#quickRimCompleteId').focus();
-});
-$('#newRimParaId')?.addEventListener('click',()=>{
-  const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
-  $('#quickRimCompleteId').value=next;
-  $('#quickRimCompleteId').focus();
-});
 
 function checkMatchingRimInStock(){ return; }
        
@@ -819,156 +803,77 @@ $('#saveAndAddSecondAxleBtn')?.addEventListener('click',async function(){
 
 let pendingMixCompletePlan = null;
 
-function checkAndPromptMixedComplete(savedRim){
-  const stDigits = String(savedRim.styling || '').replace(/\D/g, '');
-  if(!stDigits) return;
-
-  const freeItems = (rims || []).filter(r => {
-    const rSt = String(r.styling || '').replace(/\D/g, '');
-    const cid = String(r.completeId || '').trim().toUpperCase();
-    return rSt === stDigits && !/^K\d+$/.test(cid) && (Number(r.quantity) || 0) > 0;
-  });
-
-  let frontItems = freeItems.filter(r => /prz[oó]d/i.test(r.notes || ''));
-  let rearItems = freeItems.filter(r => /ty[łl]/i.test(r.notes || ''));
-
-  if(!frontItems.length || !rearItems.length){
-    const getWidth = r => {
-      const m = (String(r.size||'')+' '+String(r.notes||'')).match(/(\d+(?:[.,]\d+)?)\s*j/i);
-      return m ? parseFloat(m[1].replace(',','.')) : 0;
-    };
-    const widths = [...new Set(freeItems.map(getWidth).filter(w => w > 0))].sort((a,b) => a - b);
-    if(widths.length >= 2){
-      const [wFront] = widths;
-      const wRear = widths[widths.length - 1];
-      frontItems = freeItems.filter(r => getWidth(r) === wFront);
-      rearItems = freeItems.filter(r => getWidth(r) === wRear);
-    }
-  }
-
-  const frontTotal = frontItems.reduce((s, r) => s + Number(r.quantity), 0);
-  const rearTotal = rearItems.reduce((s, r) => s + Number(r.quantity), 0);
-
-  if(frontTotal < 2 || rearTotal < 2) return;
-
+function openMixCompleteDialog(itemsToCombine, stylingLabel){
   const nextK = getNextRimSetIds().nextK;
+  const oldLocs = [...new Set(itemsToCombine.map(r => r.location).filter(Boolean))];
+  const summaryLines = itemsToCombine.map(r =>
+    `• <b>${esc(r.quantity)} szt.</b> — ${esc(r.size || 'bez rozmiaru')} ${r.productNumber ? '(' + esc(r.productNumber) + ')' : ''} → obecny regał: <b>${esc(r.location)}</b> ${r.notes ? '<span style="color:#66727f">(' + esc(r.notes) + ')</span>' : ''}`
+  ).join('<br>');
 
-  const pickTwo = (items) => {
-    let need = 2;
-    const picks = [];
-    for(const item of items){
-      if(need <= 0) break;
-      const take = Math.min(need, Number(item.quantity));
-      picks.push({ rim: item, take });
-      need -= take;
-    }
-    return picks;
+  pendingMixCompletePlan = {
+    items: itemsToCombine,
+    completeId: nextK,
+    oldLocationsText: oldLocs.join(' + ')
   };
 
-  const frontPicks = pickTwo(frontItems);
-  const rearPicks = pickTwo(rearItems);
-  const allPicks = [...frontPicks, ...rearPicks];
-
-  const [firstPick] = allPicks;
-  const suggestedLoc = savedRim.location || (firstPick ? firstPick.rim.location : '');
-
-  pendingMixCompletePlan = { nextK, styling: savedRim.styling, frontPicks, rearPicks, allPicks };
-
-  const gatherListHtml = allPicks.map(p =>
-    `<li><b>${p.take} szt.</b> (${esc(p.rim.notes || p.rim.size)}) — zabierz z regału: <b style="color:#b42318">${esc(p.rim.location)}</b></li>`
-  ).join('');
-
-  const targetBadge = $('#completeMixTargetId');
-  const detailsBox = $('#completeMixDetails');
-  const locInput = $('#completeMixNewLocation');
-  const confirmBtn = $('#confirmCompleteMixBtn');
-  const modal = $('#completeMixModal');
-
-  if(!modal || !detailsBox || !locInput || !confirmBtn) return;
-
-  if(targetBadge) targetBadge.textContent = nextK;
-  detailsBox.innerHTML = `
-    <p style="margin:0 0 8px">Masz już pełny komplet <b>2 Przód + 2 Tył</b> dla <b>Styling ${esc(savedRim.styling)}</b>!</p>
-    <div style="background:#fff8eb;border:1px solid #f5c26b;border-radius:10px;padding:10px 12px;margin-bottom:8px">
-      <div style="font-weight:700;color:#9a5b00;margin-bottom:4px">📦 Przypomnienie — zbierz sztuki w jedno miejsce:</div>
-      <ul style="margin:0;padding-left:18px">${gatherListHtml}</ul>
-    </div>
+  $('#completeMixTargetId').textContent = nextK;
+  $('#completeMixDetails').innerHTML = `
+    Znalazłem 4 sztuki dla <b>${esc(stylingLabel || 'kompletu mieszanego')}</b>:<br><br>
+    ${summaryLines}<br><br>
+    Po potwierdzeniu wszystkie sztuki otrzymają <b>ID Kompletu: ${esc(nextK)}</b>, zostaną przeniesione na nowy wspólny regał, a w ich uwagach zapiszę poprzednie lokalizacje (<b>Zebrano z: ${esc(oldLocs.join(' + '))}</b>).
   `;
-  locInput.value = suggestedLoc;
-  confirmBtn.textContent = `★ Utwórz komplet ${nextK}`;
-  modal.classList.add('open');
+  $('#completeMixNewLocation').value = oldLocs.length === 1 ? oldLocs[0] : '';
+  $('#completeMixModal').classList.add('open');
+  setTimeout(() => $('#completeMixNewLocation')?.focus(), 50);
 }
 
-$('#closeCompleteMixModal')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
-$('#skipCompleteMixBtn')?.addEventListener('click', () => $('#completeMixModal').classList.remove('open'));
+function checkAndPromptMixedComplete(savedRim){
+  if(!savedRim || savedRim.completeId) return;
+  const looseMixMap = getLooseMixCompleteMap();
+  const group = looseMixMap.get(savedRim.id);
+  if(group && group.length){
+    openMixCompleteDialog(group, savedRim.styling || group[0].styling);
+  }
+}
+
+$('#closeCompleteMixModal')?.addEventListener('click', () => {
+  pendingMixCompletePlan = null;
+  $('#completeMixModal').classList.remove('open');
+});
+$('#skipCompleteMixBtn')?.addEventListener('click', () => {
+  pendingMixCompletePlan = null;
+  $('#completeMixModal').classList.remove('open');
+  showAppToast('Zostawiono osobno — możesz kliknąć „★ Połącz w komplet” na liście felg, gdy je zbierzesz.', 'info');
+});
 
 $('#confirmCompleteMixBtn')?.addEventListener('click', async function(){
   if(!pendingMixCompletePlan) return;
   const newLoc = $('#completeMixNewLocation').value.trim();
   if(!newLoc){
-    showAppToast('Wpisz nową wspólną lokalizację kompletu.','error');
+    showAppToast('Wpisz nową wspólną lokalizację kompletu.', 'error');
+    $('#completeMixNewLocation').focus();
     return;
   }
-
   const btn = this;
   btn.disabled = true;
-  const { nextK, frontPicks, rearPicks, allPicks } = pendingMixCompletePlan;
-
   try{
-    $('#rimSyncStatus').textContent = `Tworzenie kompletu ${nextK}…`;
-
-    for(const p of allPicks){
-      const left = Number(p.rim.quantity) - p.take;
-      if(left <= 0){
-        await apiPostRim({ action: 'deleteRim', id: p.rim.id });
-      } else {
-        await apiPostRim({
-          action: 'updateRim',
-          rim: { ...p.rim, quantity: left, updatedAt: new Date().toISOString() }
-        });
-      }
+    const { items, completeId, oldLocationsText } = pendingMixCompletePlan;
+    const collectedNote = oldLocationsText ? `Zebrano z: ${oldLocationsText}` : '';
+    for(const item of items){
+      const mergedNotes = [item.notes, collectedNote].filter(Boolean).join(' • ');
+      const updated = normalizeRim({
+        ...item,
+        completeId: completeId,
+        location: newLoc,
+        notes: mergedNotes,
+        updatedAt: new Date().toISOString()
+      });
+      await apiPostRim({ action: 'updateRim', rim: updated });
     }
-
-    const [firstFront] = frontPicks;
-    const [firstRear] = rearPicks;
-    const fBase = firstFront.rim;
-    const rBase = firstRear.rim;
-
-    await apiPostRim({
-      action: 'addRim',
-      rim: normalizeRim({
-        id: uid(),
-        completeId: nextK,
-        styling: fBase.styling,
-        size: fBase.size,
-        productNumber: fBase.productNumber,
-        quantity: 2,
-        location: newLoc,
-        notes: fBase.notes,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      })
-    });
-    await apiPostRim({
-      action: 'addRim',
-      rim: normalizeRim({
-        id: uid(),
-        completeId: nextK,
-        styling: rBase.styling,
-        size: rBase.size,
-        productNumber: rBase.productNumber,
-        quantity: 2,
-        location: newLoc,
-        notes: rBase.notes,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      })
-    });
-
-       pendingMixCompletePlan = null;
+    pendingMixCompletePlan = null;
     $('#completeMixModal').classList.remove('open');
     await syncRimsFromCloud({ silent: true });
-    showAppToast(`Utworzono komplet ${nextK} w lokalizacji ${newLoc}!`);
+    showAppToast(`Utworzono komplet ${completeId} w lokalizacji ${newLoc}!`);
   } catch(err){
     showAppToast('Błąd tworzenia kompletu: ' + err.message, 'error');
   } finally {
@@ -989,6 +894,12 @@ $('#rimForm').addEventListener('submit',async function(e){
 });
 
 $('#rimRows').addEventListener('click',async function(e){
+    const mixLink=e.target.closest('[data-rim-mix-link]');
+  if(mixLink){
+    const group=getLooseMixCompleteMap().get(mixLink.dataset.rimMixLink);
+    if(group&&group.length)openMixCompleteDialog(group,group[0].styling);
+    return;
+  }
   const edit=e.target.closest('[data-rim-edit]');
   const del=e.target.closest('[data-rim-delete]');
   if(edit){openRim(edit.dataset.rimEdit);return;}
