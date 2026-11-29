@@ -567,7 +567,7 @@ function getLooseMixCompleteMap(){
   const byStyle=new Map();
   rims.forEach(r=>{
     const cid=String(r.completeId||'').trim().toUpperCase();
-    // Pomijamy tylko te, które są już w pełnym komplecie (K1, K2 itp.), natomiast uwzględniamy puste ID oraz PARA1/PARA2
+    // Pomijamy tylko wpisy już przypisane do pełnego kompletu (np. K1, K2)
     if(/^K\d+$/i.test(cid) || !r.styling || r.quantity<=0) return;
     const key=normalizeStyleKey(r.styling);
     if(!byStyle.has(key)) byStyle.set(key,[]);
@@ -575,7 +575,7 @@ function getLooseMixCompleteMap(){
   });
 
   byStyle.forEach(list=>{
-    // Szukamy 2 przód + 2 tył
+    // 1. Priorytet: 2 Przód + 2 Tył
     const frontItems=list.filter(r=>r.quantity===2 && /prz[oó]d|front|\bva\b/i.test(r.notes+' '+r.size));
     const rearItems=list.filter(r=>r.quantity===2 && /ty[lł]|rear|\bha\b/i.test(r.notes+' '+r.size));
     if(frontItems.length && rearItems.length){
@@ -583,23 +583,38 @@ function getLooseMixCompleteMap(){
       pair.forEach(item=>map.set(item.id, pair));
       return;
     }
-    // Jeśli nie mają opisów Przód/Tył, łączymy dowolne 2 wpisy po 2 szt. tego samego Stylingu (np. 2 różne szerokości)
-    const twoQty=list.filter(r=>r.quantity===2);
-    if(twoQty.length>=2){
-      const pair=[twoQty[0], twoQty[1]];
-      pair.forEach(item=>map.set(item.id, pair));
-      return;
-    }
-    // Albo 4 pojedyncze sztuki tego samego Stylingu
-    const singleItems=list.filter(r=>r.quantity===1);
-    if(singleItems.length>=4){
-      const quad=singleItems.slice(0,4);
-      quad.forEach(item=>map.set(item.id, quad));
+
+    // 2. Dowolne wpisy z tego samego Stylingu (niepełne, czyli < 4 szt.), które razem sumują się do 4 szt. (np. 2+2, 2+1+1, 3+1, 1+1+1+1)
+    const partial=list.filter(r=>r.quantity>0 && r.quantity<4);
+    const totalQty=partial.reduce((sum,r)=>sum+r.quantity,0);
+    if(totalQty>=4 && partial.length>=2){
+      let acc=0;
+      const group=[];
+      for(const item of partial){
+        if(acc + item.quantity <= 4){
+          group.push(item);
+          acc += item.quantity;
+        }
+        if(acc===4) break;
+      }
+      if(acc===4 && group.length>=2){
+        group.forEach(item=>map.set(item.id, group));
+      }
     }
   });
   return map;
 }
 
+function checkAndPromptMixedComplete(savedRim){
+  if(!savedRim) return;
+  const cid=String(savedRim.completeId||'').trim().toUpperCase();
+  if(/^K\d+$/i.test(cid)) return;
+  const looseMixMap=getLooseMixCompleteMap();
+  const group=looseMixMap.get(savedRim.id);
+  if(group && group.length>=2){
+    openMixCompleteDialog(group, savedRim.styling || group[0].styling);
+  }
+}
 
 function renderRims(){
   const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),searchEl=$('#rimSearch');
