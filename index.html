@@ -354,6 +354,37 @@ function loadLocalRims(){
   try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
 }
 
+function loadLocal(){
+  try{const raw=localStorage.getItem(TKEY);return raw?JSON.parse(raw).map(normalizeTire):[];}catch(e){return [];}
+}
+function normalizeRim(r){
+  return {
+    id:String(r.id||uid()),
+    completeId:String(r.completeId||'').trim(),
+    styling:String(r.styling||'').trim(),
+    size:String(r.size||'').trim(),
+    productNumber:String(r.productNumber||'').trim(),
+    quantity:Math.max(0,Math.floor(Number(r.quantity)||0)),
+    location:String(r.location||'').trim(),
+    notes:String(r.notes||'').trim(),
+    createdAt:r.createdAt||new Date().toISOString(),
+    updatedAt:r.updatedAt||new Date().toISOString()
+  };
+}
+function loadLocalRims(){
+  try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
+}
+
+let tires=loadLocal();
+let rims=loadLocalRims();
+let rimSyncBusy=false;
+let pendingLinkRimIds=[];
+function setSyncStatus(text,ok=false){
+  const el=$('#syncStatus');
+  if(!el)return;
+  el.textContent=text;
+  el.style.color=ok?'#176b5b':'#66727f';
+}
 
 let tires=loadLocal();
 let rims=loadLocalRims();
