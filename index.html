@@ -1542,8 +1542,6 @@ function render(){
   const dl=$('#locationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
 }
-
-
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
 
 function renderRims(){
@@ -1583,42 +1581,6 @@ function renderRims(){
   const dl=$('#rimLocationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
   updateNextRimIdHints();
-const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),searchEl=$('#rimSearch');
-if(!rowsEl||!filterEl||!searchEl)return;
-const locs=rimLocations(),selected=filterEl.value;
-filterEl.innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
-if(locs.includes(selected))filterEl.value=selected;
-const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value;
-
-const filtered=rims.filter(r=>{
-if(loc && r.location!==loc) return false;
-if(!rawQ) return true;
-
-const stDigits=String(r.styling||'').replace(/\D/g,'');
-const oemClean=String(r.productNumber||'').toLowerCase().trim();
-
-const explicitSt=rawQ.match(/^(?:styling|st)\s*(\d+)/i);
-if(explicitSt){
-const [, targetDigits]=explicitSt;
-return stDigits===targetDigits;
-}
-
-if(/^\d{1,4}$/.test(rawQ)){
-return stDigits===rawQ;
-}
-
-if(/^[a-z0-9]{5,7}$/i.test(rawQ)){
-return oemClean.includes(rawQ);
-}
-
-const hay=[r.completeId,r.styling,r.size,r.productNumber,r.location,r.notes].join(' ').toLowerCase();
-return hay.includes(rawQ);
-});
-
-rowsEl.innerHTML=filtered.length?filtered.map(r=>`<tr><td>${esc(r.completeId||'—')}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
-const dl=$('#rimLocationSuggestions');
-if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
-updateNextRimIdHints();
 }
 function openRim(id){
   const r=rims.find(x=>x.id===id);if(!r)return;
@@ -1634,22 +1596,8 @@ function openRim(id){
   if(optBox){optBox.style.display='none';optBox.innerHTML='';}
   $('#rimModalTitle').textContent='Edytuj wpis felg';
   $('#rimModal').classList.add('open');
-const r=rims.find(x=>x.id===id);if(!r)return;
-$('#editRimId').value=r.id;
-$('#rimCompleteId').value=r.completeId||'';
-$('#rimStyling').value=r.styling;
-$('#rimSize').value=r.size||'';
-$('#rimProduct').value=r.productNumber;
-$('#rimQuantity').value=r.quantity;
-$('#rimLocation').value=r.location;
-$('#rimNotes').value=r.notes;
-const optBox=$('#rimStylingOptions');
-if(optBox){optBox.style.display='none';optBox.innerHTML='';}
-$('#rimModalTitle').textContent='Edytuj wpis felg';
-$('#rimModal').classList.add('open');
 }
 function closeRim(){ $('#rimModal').classList.remove('open'); }
-
 function getNextRimSetIds(){
   let maxK=0,maxPara=0;
   (rims||[]).forEach(r=>{
@@ -1665,20 +1613,6 @@ function getNextRimSetIds(){
     nextK:'K'+(maxK+1),
     nextPara:'PARA'+(maxPara+1)
   };
-let maxK=0,maxPara=0;
-(rims||[]).forEach(r=>{
-const id=String(r.completeId||'').trim().toUpperCase();
-const mK=id.match(/^K(\d+)$/);
-if(mK){const [, numStr]=mK;const n=parseInt(numStr,10);if(n>maxK)maxK=n;}
-const mP=id.match(/^PARA[\s\-_]?(\d+)$/);
-if(mP){const [, numStr]=mP;const n=parseInt(numStr,10);if(n>maxPara)maxPara=n;}
-});
-return {
-lastK:maxK?'K'+maxK:'brak',
-lastPara:maxPara?'PARA'+maxPara:'brak',
-nextK:'K'+(maxK+1),
-nextPara:'PARA'+(maxPara+1)
-};
 }
 
 function updateNextRimIdHints(){
@@ -1689,174 +1623,20 @@ function updateNextRimIdHints(){
   if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
   if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
   if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
-const info=getNextRimSetIds();
-const btnK=$('#newRimCompleteId');
-const btnP=$('#newRimParaId');
-const hint=$('#rimNextIdInfo');
-if(btnK){btnK.textContent='+ Komplet ('+info.nextK+')';btnK.dataset.next=info.nextK;}
-if(btnP){btnP.textContent='+ Para ('+info.nextPara+')';btnP.dataset.next=info.nextPara;}
-if(hint){hint.textContent='Ostatnie w bazie: komplet '+info.lastK+' • para '+info.lastPara;}
 }
 
 $('#newRimCompleteId')?.addEventListener('click',()=>{
   const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
   $('#quickRimCompleteId').value=next;
   $('#quickRimCompleteId').focus();
-const next=$('#newRimCompleteId').dataset.next||getNextRimSetIds().nextK;
-$('#quickRimCompleteId').value=next;
-$('#quickRimCompleteId').focus();
 });
 $('#newRimParaId')?.addEventListener('click',()=>{
   const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
   $('#quickRimCompleteId').value=next;
   $('#quickRimCompleteId').focus();
-const next=$('#newRimParaId').dataset.next||getNextRimSetIds().nextPara;
-$('#quickRimCompleteId').value=next;
-$('#quickRimCompleteId').focus();
 });
 
-function checkMatchingRimInStock(){
-  const box=$('#rimSetMatchSuggestion');
-  if(!box)return;
-  pendingLinkRimIds=[];
-
-  const stDigits=String($('#quickRimStyling')?.value||'').replace(/\D/g,'');
-  const size=String($('#quickRimSize')?.value||'').trim().toLowerCase();
-  const notes=String($('#quickRimNotes')?.value||'').trim().toLowerCase();
-  const fullSpecNew=(size+' '+notes).trim();
-  const qtyNew=Math.max(1,Number($('#quickRimQuantity')?.value)||1);
-
-  if(!stDigits||!fullSpecNew){
-    box.style.display='none';
-    box.innerHTML='';
-    return;
-  }
-
-  const candidates=(rims||[]).filter(r=>{
-    const rSt=String(r.styling||'').replace(/\D/g,'');
-    if(!rSt||rSt!==stDigits)return false;
-
-    const rFullSpec=(String(r.size||'')+' '+String(r.notes||'')).trim().toLowerCase();
-    if(!rFullSpec||rFullSpec===fullSpecNew)return false;
-
-    const cid=String(r.completeId||'').trim().toUpperCase();
-    if(!cid)return true;
-    const groupTotal=rims
-      .filter(x=>String(x.completeId||'').trim().toUpperCase()===cid)
-      .reduce((sum,x)=>sum+(Number(x.quantity)||0),0);
-    return groupTotal<4;
-  });
-
-  if(!candidates.length){
-    box.style.display='none';
-    box.innerHTML='';
-    return;
-  }
-
-  candidates.sort((a,b)=>{
-    const diffA=Math.abs((Number(a.quantity)||0)+qtyNew-4);
-    const diffB=Math.abs((Number(b.quantity)||0)+qtyNew-4);
-    return diffA-diffB;
-  });
-
-  const [match]=candidates;
-  const totalQty=(Number(match.quantity)||0)+qtyNew;
-  const existingCid=String(match.completeId||'').trim();
-  const hasExistingK=Boolean(existingCid&&/^K\d+$/i.test(existingCid));
-  const ids=getNextRimSetIds();
-  const targetCid=hasExistingK?existingCid:ids.nextK;
-
-  const titleText=hasExistingK
-    ?`Wykryto drugą oś w niepełnym komplecie <b>${esc(existingCid)}</b>:`
-    :`Wykryto brakującą drugą oś do kompletu mieszanego na magazynie:`;
-  const btnLabel=hasExistingK
-    ?`+ Dołącz 2. oś do ${esc(existingCid)} (razem ${totalQty} szt.)`
-    :`★ Połącz w komplet mieszany ${esc(targetCid)} (razem ${totalQty} szt.)`;
-
-  box.innerHTML=`
-    <div style="color:#0f5145;margin-bottom:6px">${titleText}<br>
-      <span style="color:#344054"><b>${match.quantity} szt.</b> • St. ${esc(match.styling||'—')} • ${esc(match.notes||match.size)} • Regał: <b>${esc(match.location)}</b></span>
-    </div>
-    <button type="button" class="btn primary" id="applyRimSetMatchBtn" style="padding:7px 12px;font-size:13px">${btnLabel}</button>
-  `;
-  box.style.display='block';
-
-  $('#applyRimSetMatchBtn').addEventListener('click',()=>{
-    $('#quickRimCompleteId').value=targetCid;
-    pendingLinkRimIds=[match.id];
-    box.innerHTML=`<span style="color:#176b5b;font-weight:700">✓ Połączono osie! Przy zapisie obie pozycje otrzymają ID: ${esc(targetCid)}.</span>`;
-  });
-const box=$('#rimSetMatchSuggestion');
-if(!box)return;
-pendingLinkRimIds=[];
-
-const stDigits=String($('#quickRimStyling')?.value||'').replace(/\D/g,'');
-const size=String($('#quickRimSize')?.value||'').trim().toLowerCase();
-const notes=String($('#quickRimNotes')?.value||'').trim().toLowerCase();
-const fullSpecNew=(size+' '+notes).trim();
-const qtyNew=Math.max(1,Number($('#quickRimQuantity')?.value)||1);
-
-if(!stDigits||!fullSpecNew){
-box.style.display='none';
-box.innerHTML='';
-return;
-}
-
-const candidates=(rims||[]).filter(r=>{
-const rSt=String(r.styling||'').replace(/\D/g,'');
-if(!rSt||rSt!==stDigits)return false;
-
-const rFullSpec=(String(r.size||'')+' '+String(r.notes||'')).trim().toLowerCase();
-if(!rFullSpec||rFullSpec===fullSpecNew)return false;
-
-const cid=String(r.completeId||'').trim().toUpperCase();
-if(!cid)return true;
-const groupTotal=rims
-.filter(x=>String(x.completeId||'').trim().toUpperCase()===cid)
-.reduce((sum,x)=>sum+(Number(x.quantity)||0),0);
-return groupTotal<4;
-});
-
-if(!candidates.length){
-box.style.display='none';
-box.innerHTML='';
-return;
-}
-
-candidates.sort((a,b)=>{
-const diffA=Math.abs((Number(a.quantity)||0)+qtyNew-4);
-const diffB=Math.abs((Number(b.quantity)||0)+qtyNew-4);
-return diffA-diffB;
-});
-
-const [match]=candidates;
-const totalQty=(Number(match.quantity)||0)+qtyNew;
-const existingCid=String(match.completeId||'').trim();
-const hasExistingK=Boolean(existingCid&&/^K\d+$/i.test(existingCid));
-const ids=getNextRimSetIds();
-const targetCid=hasExistingK?existingCid:ids.nextK;
-
-const titleText=hasExistingK
-?`Wykryto drugą oś w niepełnym komplecie <b>${esc(existingCid)}</b>:`
-:`Wykryto brakującą drugą oś do kompletu mieszanego na magazynie:`;
-const btnLabel=hasExistingK
-?`+ Dołącz 2. oś do ${esc(existingCid)} (razem ${totalQty} szt.)`
-:`★ Połącz w komplet mieszany ${esc(targetCid)} (razem ${totalQty} szt.)`;
-
-box.innerHTML=`
-   <div style="color:#0f5145;margin-bottom:6px">${titleText}<br>
-     <span style="color:#344054"><b>${match.quantity} szt.</b> • St. ${esc(match.styling||'—')} • ${esc(match.notes||match.size)} • Regał: <b>${esc(match.location)}</b></span>
-   </div>
-   <button type="button" class="btn primary" id="applyRimSetMatchBtn" style="padding:7px 12px;font-size:13px">${btnLabel}</button>
- `;
-box.style.display='block';
-
-$('#applyRimSetMatchBtn').addEventListener('click',()=>{
-$('#quickRimCompleteId').value=targetCid;
-pendingLinkRimIds=[match.id];
-box.innerHTML=`<span style="color:#176b5b;font-weight:700">✓ Połączono osie! Przy zapisie obie pozycje otrzymają ID: ${esc(targetCid)}.</span>`;
-});
-}
+function checkMatchingRimInStock(){ return; }
 
 async function lookupRimFields(productNumber, prefix){
   const value=String(productNumber||'').trim();
