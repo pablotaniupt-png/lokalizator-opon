@@ -130,6 +130,11 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </section>
 
 <section id="rims" class="view">
+       <div class="actions" style="flex-wrap:wrap">
+        <button class="btn" type="button" id="saveAndAddSecondAxleBtn" style="padding:12px 16px;font-weight:700;border-color:#176b5b;color:#176b5b">+ Zapisz i dodaj 2. oś</button>
+        <button class="btn primary save-main" type="submit">+ Zapisz felgi</button>
+      </div>
+
   <div class="card">
     <div><h2 style="margin:0 0 4px">Dodaj felgi</h2><div class="label">ID kompletu pozwala oznaczyć felgi należące do jednego zestawu. Każde zapisanie tworzy osobny wpis.</div></div>
     <form id="quickRimForm" style="margin-top:16px">
@@ -666,26 +671,73 @@ limitRimOemInput($('#rimProduct'));
 $('#quickRimProduct').addEventListener('change',()=>lookupRimFields($('#quickRimProduct').value,'quickRim'));
 $('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').value,'rim'));
 
-$('#quickRimForm').addEventListener('submit',async function(e){
-  e.preventDefault();
+async function handleQuickRimSubmit(keepForSecondAxle = false){
   const completeId=$('#quickRimCompleteId').value.trim();
   const styling=$('#quickRimStyling').value.trim();
   const size=$('#quickRimSize').value.trim();
   const productNumber=$('#quickRimProduct').value.trim();
   const quantity=Number($('#quickRimQuantity').value);
   const location=$('#quickRimLocation').value.trim();
-  if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');return;}
-  if(!location||!Number.isInteger(quantity)||quantity<1){showAppToast('Uzupełnij ilość i lokalizację.','error');return;}
-  const rim=normalizeRim({id:uid(),completeId,styling,size,productNumber,quantity,location,notes:$('#quickRimNotes').value.trim(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+  const notes=$('#quickRimNotes').value.trim();
+
+  if(!/^[A-Za-z0-9]{0,7}$/.test(productNumber)){
+    showAppToast('Numer OEM może zawierać maksymalnie 7 znaków (litery i cyfry).','error');
+    return;
+  }
+  if(!location||!Number.isInteger(quantity)||quantity<1){
+    showAppToast('Uzupełnij ilość i lokalizację.','error');
+    return;
+  }
+
+  const rim=normalizeRim({
+    id:uid(),
+    completeId,
+    styling,
+    size,
+    productNumber,
+    quantity,
+    location,
+    notes,
+    createdAt:new Date().toISOString(),
+    updatedAt:new Date().toISOString()
+  });
+
   try{
     $('#rimSyncStatus').textContent='Zapisywanie wpisu felg…';
     await apiPostRim({action:'addRim',rim});
-    this.reset();$('#quickRimQuantity').value='1';
     await syncRimsFromCloud({silent:true});
-    showAppToast('Zapisano');
-  }catch(err){showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');$('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';}
+
+    if(keepForSecondAxle){
+      $('#quickRimProduct').value='';
+      $('#quickRimSize').value='';
+      $('#quickRimNotes').value='';
+      showAppToast('Zapisano 1. oś! Wybierz wariant dla 2. osi.','info');
+      if(styling){
+        await lookupRimByStyling(styling,'quickRim');
+      }else{
+        $('#quickRimProduct').focus();
+      }
+    }else{
+      $('#quickRimForm').reset();
+      $('#quickRimQuantity').value='1';
+      const box=$('#quickRimStylingOptions');
+      if(box){box.style.display='none';box.innerHTML='';}
+      showAppToast('Zapisano');
+    }
+  }catch(err){
+    showAppToast('Nie udało się zapisać wpisu felg: '+err.message,'error');
+    $('#rimSyncStatus').textContent='Nie udało się zapisać wpisu.';
+  }
+}
+
+$('#quickRimForm').addEventListener('submit',async function(e){
+  e.preventDefault();
+  await handleQuickRimSubmit(false);
 });
 
+$('#saveAndAddSecondAxleBtn').addEventListener('click',async function(){
+  await handleQuickRimSubmit(true);
+});
 $('#rimForm').addEventListener('submit',async function(e){
   e.preventDefault();
   const id=$('#editRimId').value,existing=rims.find(x=>x.id===id);
