@@ -1535,14 +1535,12 @@ function printCustomRimLabelA4(selectedRims){
   const copiesPerVariant = Math.max(1, Math.min(4, Number($('#quickLabelCopies')?.value) || 1));
   const modeBadge = mode === 'KOMPLET' ? 'KOMPLET' : (mode === 'PARA' ? 'PARA' : '1 SZT.');
 
-  // Sortujemy: Przód pierwszy, Tył drugi
   const sorted = [...selectedRims].sort((a, b) => {
     const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
     const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
     return aF - bF;
   });
 
-  // Dla każdej zaznaczonej felgi tworzymy osobną etykietę (1 etykieta = 1 felga + 1 numer OEM)
   const cardsList = [];
   sorted.forEach(item => {
     const wzCode = String(item.styling || '').replace(/^styling\s*/i, '').trim() || '—';
@@ -1550,36 +1548,46 @@ function printCustomRimLabelA4(selectedRims){
     const carModelMatch = String(item.notes || '').match(/\(([^)]+)\)/);
     const carModel = carModelMatch ? carModelMatch.at(1) : '';
     const autoTire = suggestSingleTireForRim(item);
-    const finalTireText = manualTiresText || autoTire || '........................................................';
+    const finalTireText = manualTiresText || autoTire || '....................................';
 
     const cardHtml = `
-      <div class="rect-card">
-        <div>
-          <div class="top-bar">
-            <div>
-              <div class="wz-title">WZ ${esc(wzCode)}</div>
-              <div style="margin-top:5px;display:flex;gap:6px;align-items:center">
-                <span class="axle-pill">${esc(spec.axleLabel)}</span>
-                <span style="font-size:11px;font-weight:800;color:#444">${esc(modeBadge)}</span>
-              </div>
-            </div>
-            ${item.productNumber ? `<div style="text-align:right"><div style="font-size:10px;font-weight:800;color:#555">NUMER OEM</div><div style="font-size:20px;font-weight:900;line-height:1.1">${esc(item.productNumber)}</div></div>` : ''}
-          </div>
-          <div class="spec-vertical" style="display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.35;margin-top:8px">
-            <div><span class="lbl">ROZMIAR:</span> <b>${esc(spec.dimText)}</b></div>
-            <div><span class="lbl">ET:</span> <b>${esc(spec.etText)}</b></div>
-            ${spec.pcdText ? `<div><span class="lbl">ROZSTAW:</span> <b>${esc(spec.pcdText)}</b></div>` : ''}
-            ${carModel ? `<div><span class="lbl">MODEL:</span> <b>${esc(carModel)}</b></div>` : ''}
+      <div class="rect-card" style="padding:14px 16px;justify-content:flex-start;gap:12px">
+        <div style="border-bottom:3px solid #111;padding-bottom:10px;text-align:center">
+          <div style="font-size:52px;font-weight:950;line-height:0.95;letter-spacing:-0.02em">WZ ${esc(wzCode)}</div>
+          ${item.productNumber ? `<div style="font-size:24px;font-weight:900;margin-top:6px;letter-spacing:0.03em">OEM: ${esc(item.productNumber)}</div>` : ''}
+          <div style="margin-top:8px;display:flex;justify-content:center;gap:8px;align-items:center">
+            <span style="background:#111;color:#fff;font-size:14px;font-weight:900;padding:3px 12px;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact">${esc(spec.axleLabel)}</span>
+            <span style="border:2px solid #111;font-size:13px;font-weight:900;padding:2px 10px;border-radius:4px">${esc(modeBadge)}</span>
           </div>
         </div>
-        <div class="tires-box">
-          <div class="tires-title">OPONY DO TEJ FELGI:</div>
-          <div class="tires-val" style="font-size:15px;font-weight:900">${esc(finalTireText)}</div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:17px;line-height:1.3;margin-top:4px">
+          <div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px">
+            <span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">ROZMIAR:</span>
+            <b style="font-size:19px">${esc(spec.dimText)}</b>
+          </div>
+          <div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px">
+            <span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">ET:</span>
+            <b style="font-size:19px">${esc(spec.etText)}</b>
+          </div>
+          ${spec.pcdText ? `
+          <div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px">
+            <span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">ROZSTAW:</span>
+            <b style="font-size:19px">${esc(spec.pcdText)}</b>
+          </div>` : ''}
+          ${carModel ? `
+          <div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px">
+            <span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">MODEL:</span>
+            <b style="font-size:17px">${esc(carModel)}</b>
+          </div>` : ''}
+          <div style="padding-top:2px">
+            <span style="font-size:12px;font-weight:800;color:#444;display:block;margin-bottom:2px">OPONY:</span>
+            <b style="font-size:17px;line-height:1.25;display:block">${esc(finalTireText)}</b>
+          </div>
         </div>
       </div>
     `;
 
-    // Jeśli zaznaczono 2 osie (Przód + Tył) i wybrano 4 kopie na A4, dajemy po 2 etykiety na każdą oś (razem 4 szt. na komplet)
     const repeatCount = (sorted.length >= 2 && copiesPerVariant === 4) ? 2 : copiesPerVariant;
     for(let i = 0; i < repeatCount; i++){
       cardsList.push(cardHtml);
