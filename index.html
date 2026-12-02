@@ -1394,6 +1394,12 @@ function printCustomRimLabelA4(selectedRims){
     return;
   }
 
+  const sheetHost = $('#printLabelSheet');
+  if(!sheetHost){
+    showAppToast('Brak kontenera wydruku #printLabelSheet w HTML.', 'error');
+    return;
+  }
+
   const first = selectedRims.at(0);
   const wzCode = String(first?.styling || '').replace(/^styling\s*/i, '').trim() || '—';
   const tiresText = String($('#quickLabelTiresInput')?.value || '').trim();
@@ -1403,7 +1409,6 @@ function printCustomRimLabelA4(selectedRims){
   const modeTitle = mode === 'KOMPLET' ? 'KOMPLET FELG' : (mode === 'PARA' ? 'PARA FELG' : 'FELGA ALUMINIOWA');
   const modeBadge = mode === 'KOMPLET' ? 'KOMPLET' : (mode === 'PARA' ? 'PARA' : '1 SZT.');
 
-  // Sortujemy: Przód na górze, Tył pod spodem
   const sorted = [...selectedRims].sort((a, b) => {
     const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
     const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
@@ -1412,7 +1417,6 @@ function printCustomRimLabelA4(selectedRims){
 
   const rowsHtml = sorted.map(item => {
     const spec = parseAxleSpec(item);
-    // Wyciągamy z uwag ewentualny model auta (np. tekst w nawiasie "(BMW X5 E53)") bez zbędnych dopisków magazynowych
     const carModelMatch = String(item.notes || '').match(/\(([^)]+)\)/);
     const carModel = carModelMatch ? carModelMatch.at(1) : '';
     return `
@@ -1449,6 +1453,12 @@ function printCustomRimLabelA4(selectedRims){
       </div>
     </div>
   `;
+
+  sheetHost.innerHTML = `<div class="sheet">${Array.from({ length: copies }, () => singleCardHtml).join('')}</div>`;
+  closeQuickLabelModal();
+  setTimeout(() => window.print(), 80);
+}
+
 
   const allCardsHtml = Array.from({ length: copies }, () => singleCardHtml).join('');
 
@@ -1488,6 +1498,29 @@ function printCustomRimLabelA4(selectedRims){
     .tires-box { border: 2px solid #111; border-radius: 5px; padding: 8px 10px; background: #fafafa; }
     .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
     .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
+    #printLabelSheet { display: none; }
+@media print {
+  body > *:not(#printLabelSheet) { display: none !important; }
+  #printLabelSheet { display: block !important; width: 100%; }
+  @page { size: A4 portrait; margin: 8mm; }
+  #printLabelSheet .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  #printLabelSheet .rect-card { border: 2.5px solid #111; border-radius: 6px; padding: 12px 14px; height: 136mm; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; }
+  #printLabelSheet .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #111; padding-bottom: 9px; margin-bottom: 10px; }
+  #printLabelSheet .wz-title { font-size: 38px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+  #printLabelSheet .sub-tag { font-size: 11px; font-weight: 800; color: #444; margin-top: 4px; letter-spacing: .05em; }
+  #printLabelSheet .badge-mode { background: #111; color: #fff; font-size: 14px; font-weight: 900; padding: 5px 10px; border-radius: 4px; letter-spacing: .04em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printLabelSheet .specs-list { display: flex; flex-direction: column; gap: 9px; }
+  #printLabelSheet .spec-box { border: 1.5px solid #222; border-radius: 5px; padding: 8px 10px; background: #fff; }
+  #printLabelSheet .spec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  #printLabelSheet .axle-pill { background: #111; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printLabelSheet .oem-pill { font-size: 12px; font-weight: 800; color: #222; }
+  #printLabelSheet .spec-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+  #printLabelSheet .lbl { font-size: 11px; font-weight: 700; color: #444; }
+  #printLabelSheet .car-model { font-size: 12px; font-weight: 700; color: #333; margin-top: 6px; border-top: 1px dashed #bbb; padding-top: 4px; }
+  #printLabelSheet .tires-box { border: 2px solid #111; border-radius: 5px; padding: 8px 10px; background: #fafafa; }
+  #printLabelSheet .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+  #printLabelSheet .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
+}
   </style></head><body>
     <div class="sheet">${allCardsHtml}</div>
   <script>window.onload=function(){window.print();};<\/script></body></html>`);
@@ -1528,5 +1561,6 @@ setInterval(()=>{syncFromCloud({silent:true,allowMigration:false});syncRimsFromC
 </script>
 <datalist id="locationSuggestions"></datalist>
 <datalist id="rimLocationSuggestions"></datalist>
+<div id="printLabelSheet"></div>
 </body>
 </html>
