@@ -1378,6 +1378,36 @@ function suggestTiresForRims(selectedRims){
   if(selectedRims.length === 1) return suggestSingleTireForRim(selectedRims.at(0));
   return ''; // Przy 2 osiach każda etykieta dostanie automatycznie własny rozmiar opony Przód / Tył
 }
+function openQuickLabelModal(){
+  const modal = $('#quickLabelModal');
+  const inp = $('#quickLabelStyleInput');
+  if(!modal || !inp) return;
+  inp.value = '';
+  renderQuickLabelMatches();
+  modal.classList.add('open');
+  setTimeout(() => inp.focus(), 50);
+}
+
+function closeQuickLabelModal(){
+  $('#quickLabelModal')?.classList.remove('open');
+}
+
+function parseAxleSpec(item){
+  const full = `${item.size || ''} ${item.notes || ''}`;
+  const isFront = /prz[oó]d|front|\bva\b/i.test(full);
+  const isRear = /ty[lł]|rear|\bha\b/i.test(full);
+  const axleLabel = (isFront && !isRear) ? 'PRZÓD' : ((isRear && !isFront) ? 'TYŁ' : 'OŚ / UNIWERSALNE');
+
+  const dimMatch = full.match(/(\d{1,2}(?:[.,]\d)?\s*J\s*x\s*\d{2})/i);
+  const etMatch = full.match(/\b(ET\s*:?\s*\d{1,3})\b/i);
+  const pcdMatch = full.match(/\b(5x\d{3})\b/i);
+
+  const dimText = dimMatch ? dimMatch.at(1).replace(/\s+/g, '') : (item.size || '—');
+  const etText = etMatch ? etMatch.at(1).toUpperCase().replace(/\s+/g, '') : '—';
+  const pcdText = pcdMatch ? pcdMatch.at(1) : '';
+
+  return { axleLabel, dimText, etText, pcdText };
+}
 
 function printCustomRimLabelA4(selectedRims){
   if(!selectedRims || !selectedRims.length){
