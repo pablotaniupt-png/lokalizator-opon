@@ -43,6 +43,29 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   #quickRimForm .actions { flex-direction: column; align-items: stretch; }
   #quickRimForm .actions .btn, #quickRimForm .actions button { width: 100%; white-space: normal; }
 }
+  #printLabelSheet { display: none; }
+@media print {
+  body > *:not(#printLabelSheet) { display: none !important; }
+  #printLabelSheet { display: block !important; width: 100%; }
+  @page { size: A4 portrait; margin: 8mm; }
+  #printLabelSheet .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  #printLabelSheet .rect-card { border: 2.5px solid #111; border-radius: 6px; padding: 12px 14px; height: 136mm; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; }
+  #printLabelSheet .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #111; padding-bottom: 9px; margin-bottom: 10px; }
+  #printLabelSheet .wz-title { font-size: 38px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+  #printLabelSheet .sub-tag { font-size: 11px; font-weight: 800; color: #444; margin-top: 4px; letter-spacing: .05em; }
+  #printLabelSheet .badge-mode { background: #111; color: #fff; font-size: 14px; font-weight: 900; padding: 5px 10px; border-radius: 4px; letter-spacing: .04em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printLabelSheet .specs-list { display: flex; flex-direction: column; gap: 9px; }
+  #printLabelSheet .spec-box { border: 1.5px solid #222; border-radius: 5px; padding: 8px 10px; background: #fff; }
+  #printLabelSheet .spec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  #printLabelSheet .axle-pill { background: #111; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printLabelSheet .oem-pill { font-size: 12px; font-weight: 800; color: #222; }
+  #printLabelSheet .spec-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+  #printLabelSheet .lbl { font-size: 11px; font-weight: 700; color: #444; }
+  #printLabelSheet .car-model { font-size: 12px; font-weight: 700; color: #333; margin-top: 6px; border-top: 1px dashed #bbb; padding-top: 4px; }
+  #printLabelSheet .tires-box { border: 2px solid #111; border-radius: 5px; padding: 8px 10px; background: #fafafa; }
+  #printLabelSheet .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+  #printLabelSheet .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
+}
 </style>
 </head>
 <body>
@@ -1454,71 +1477,10 @@ function printCustomRimLabelA4(selectedRims){
     </div>
   `;
 
-  const win = window.open('', '_blank', 'width=900,height=750');
-  if(!win){
-    showAppToast('Przeglądarka zablokowała okno wydruku — zezwól na wyskakujące okienka.', 'error');
-    return;
-  }
-  win.document.write(`<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Etykieta WZ ${esc(wzCode)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 8mm; }
-    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
-    body { margin: 0; padding: 0; color: #111; }
-    .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
-    .rect-card {
-      border: 2.5px solid #111;
-      border-radius: 6px;
-      padding: 12px 14px;
-      height: 136mm;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      page-break-inside: avoid;
-    }
-    .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #111; padding-bottom: 9px; margin-bottom: 10px; }
-    .wz-title { font-size: 38px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
-    .sub-tag { font-size: 11px; font-weight: 800; color: #444; margin-top: 4px; letter-spacing: .05em; }
-    .badge-mode { background: #111; color: #fff; font-size: 14px; font-weight: 900; padding: 5px 10px; border-radius: 4px; letter-spacing: .04em; }
-    .specs-list { display: flex; flex-direction: column; gap: 9px; }
-    .spec-box { border: 1.5px solid #222; border-radius: 5px; padding: 8px 10px; background: #fff; }
-    .spec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .axle-pill { background: #111; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 3px; }
-    .oem-pill { font-size: 12px; font-weight: 800; color: #222; }
-    .spec-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
-    .lbl { font-size: 11px; font-weight: 700; color: #444; }
-    .car-model { font-size: 12px; font-weight: 700; color: #333; margin-top: 6px; border-top: 1px dashed #bbb; padding-top: 4px; }
-    .tires-box { border: 2px solid #111; border-radius: 5px; padding: 8px 10px; background: #fafafa; }
-    .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
-    .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
-    #printLabelSheet { display: none; }
-@media print {
-  body > *:not(#printLabelSheet) { display: none !important; }
-  #printLabelSheet { display: block !important; width: 100%; }
-  @page { size: A4 portrait; margin: 8mm; }
-  #printLabelSheet .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
-  #printLabelSheet .rect-card { border: 2.5px solid #111; border-radius: 6px; padding: 12px 14px; height: 136mm; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; }
-  #printLabelSheet .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #111; padding-bottom: 9px; margin-bottom: 10px; }
-  #printLabelSheet .wz-title { font-size: 38px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
-  #printLabelSheet .sub-tag { font-size: 11px; font-weight: 800; color: #444; margin-top: 4px; letter-spacing: .05em; }
-  #printLabelSheet .badge-mode { background: #111; color: #fff; font-size: 14px; font-weight: 900; padding: 5px 10px; border-radius: 4px; letter-spacing: .04em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  #printLabelSheet .specs-list { display: flex; flex-direction: column; gap: 9px; }
-  #printLabelSheet .spec-box { border: 1.5px solid #222; border-radius: 5px; padding: 8px 10px; background: #fff; }
-  #printLabelSheet .spec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-  #printLabelSheet .axle-pill { background: #111; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  #printLabelSheet .oem-pill { font-size: 12px; font-weight: 800; color: #222; }
-  #printLabelSheet .spec-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
-  #printLabelSheet .lbl { font-size: 11px; font-weight: 700; color: #444; }
-  #printLabelSheet .car-model { font-size: 12px; font-weight: 700; color: #333; margin-top: 6px; border-top: 1px dashed #bbb; padding-top: 4px; }
-  #printLabelSheet .tires-box { border: 2px solid #111; border-radius: 5px; padding: 8px 10px; background: #fafafa; }
-  #printLabelSheet .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
-  #printLabelSheet .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
+   sheetHost.innerHTML = `<div class="sheet">${Array.from({ length: copies }, () => singleCardHtml).join('')}</div>`;
+  closeQuickLabelModal();
+  window.print();
 }
-  </style></head><body>
-    <div class="sheet">${allCardsHtml}</div>
-  <script>window.onload=function(){window.print();};<\/script></body></html>`);
-  win.document.close();
-}
-
 
 $('#openQuickLabelModalBtn')?.addEventListener('click', openQuickLabelModal);
 $('#closeQuickLabelModal')?.addEventListener('click', closeQuickLabelModal);
@@ -1537,6 +1499,7 @@ $('#quickLabelMatches')?.addEventListener('change', e => {
   if(!cb) return;
   if(cb.checked) quickLabelSelectedIds.add(cb.dataset.qlId);
   else quickLabelSelectedIds.delete(cb.dataset.qlId);
+  updateQuickLabelTiresHint();
   const printBtn = $('#printQuickLabelBtn');
   if(printBtn) printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
 });
