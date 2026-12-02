@@ -1551,14 +1551,14 @@ function printCustomRimLabelA4(selectedRims){
       <div class="spec-box">
         <div class="spec-head">
           <span class="axle-pill">${esc(spec.axleLabel)}</span>
-          ${item.productNumber ? `<span class="oem-pill">OEM: ${esc(item.productNumber)}</span>` : ''}
+          ${item.productNumber ? `<span class="oem-pill" style="font-size:17px;font-weight:900">OEM: ${esc(item.productNumber)}</span>` : ''}
         </div>
-        <div class="spec-grid">
+        <div class="spec-vertical" style="display:flex;flex-direction:column;gap:3px;font-size:14px;line-height:1.35">
           <div><span class="lbl">ROZMIAR:</span> <b>${esc(spec.dimText)}</b></div>
           <div><span class="lbl">ET:</span> <b>${esc(spec.etText)}</b></div>
           ${spec.pcdText ? `<div><span class="lbl">ROZSTAW:</span> <b>${esc(spec.pcdText)}</b></div>` : ''}
+          ${carModel ? `<div><span class="lbl">MODEL:</span> <b>${esc(carModel)}</b></div>` : ''}
         </div>
-        ${carModel ? `<div class="car-model">${esc(carModel)}</div>` : ''}
       </div>
     `;
   }).join('');
@@ -1577,12 +1577,12 @@ function printCustomRimLabelA4(selectedRims){
       </div>
       <div class="tires-box">
         <div class="tires-title">OPONY:</div>
-        <div class="tires-val">${esc(tiresText || '........................................................................')}</div>
+        <div class="tires-val" style="font-size:14px;font-weight:800">${esc(tiresText || '........................................................................')}</div>
       </div>
     </div>
   `;
 
-   sheetHost.innerHTML = `<div class="sheet">${Array.from({ length: copies }, () => singleCardHtml).join('')}</div>`;
+  sheetHost.innerHTML = `<div class="sheet">${Array.from({ length: copies }, () => singleCardHtml).join('')}</div>`;
   closeQuickLabelModal();
   window.print();
 }
