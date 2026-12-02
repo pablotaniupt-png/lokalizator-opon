@@ -55,7 +55,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <section id="dashboard" class="view active">
 <div class="hero"><h2>Gdzie znajduje się opona?</h2><p>Wpisz numer seryjny i od razu sprawdź jej lokalizację.</p>
 <div class="toolbar"><input id="quickSearch" class="search" placeholder="Wyszukaj numer seryjny..."><button class="btn primary" id="quickBtn">Szukaj</button></div>
-<div id="quickResult" style="margin-top:12px"></div>
+<button type="button" class="btn" id="openQuickLabelModalBtn">🖨 Etykieta</button>
+  <div id="quickResult" style="margin-top:12px"></div>
 </div>
 <div class="grid stats">
 <div class="stat"><div class="label">Wszystkie opony</div><div class="n" id="statTotal">0</div></div>
@@ -284,6 +285,24 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     </div>
   </div>
 </div>
+  <div class="modal" id="quickLabelModal">
+  <div class="modal-box" style="width:min(560px,100%)">
+    <div class="modal-head">
+      <h3>🖨 Etykieta felg po numerze Styling</h3>
+      <button class="close" id="closeQuickLabelModal" type="button">×</button>
+    </div>
+    <div class="field">
+      <label>Wpisz sam numer Styling (tylko cyfry, np. 87, 706, 787) *</label>
+      <input id="quickLabelStyleInput" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="np. 87" autocomplete="off">
+    </div>
+    <div id="quickLabelMatches" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto"></div>
+    <div class="actions" style="margin-top:16px">
+      <button type="button" class="btn" id="cancelQuickLabelBtn">Zamknij</button>
+      <button type="button" class="btn primary save-main" id="printQuickLabelBtn" style="display:none">🖨 Drukuj etykietę A4</button>
+    </div>
+  </div>
+</div>
+
 
 <script>
 const SCRIPT_ID = "AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA";
@@ -1286,7 +1305,162 @@ $('#restoreFile')?.addEventListener('change',async e=>{
     showAppToast('Kopia przywrócona');
   }catch(err){showAppToast('Nie udało się przywrócić kopii: '+err.message,'error');}
 });
+let quickLabelSelectedIds = new Set();
 
+function renderQuickLabelMatches(){
+  const raw = String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '');
+  if($('#quickLabelStyleInput')) $('#quickLabelStyleInput').value = raw;
+  const box = $('#quickLabelMatches');
+  const printBtn = $('#printQuickLabelBtn');
+  if(!box || !printBtn) return;
+
+  quickLabelSelectedIds.clear();
+  if(!raw){
+    box.innerHTML = '<div style="color:#66727f;font-size:13px">Wpisz cyfry Stylingu (np. <b>87</b>), aby pobrać dane z bazy felg.</div>';
+    printBtn.style.display = 'none';
+    return;
+  }
+
+  // Dokładne dopasowanie po cyfrach Stylingu (np. "87" dopasuje "87" i "Styling 87", ale nie "787")
+  const matched = rims.filter(r => String(r.styling || '').replace(/\D/g, '') === raw);
+
+  if(!matched.length){
+    box.innerHTML = `<div style="color:#b42318;font-size:13px">Brak felg w bazie dla <b>Styling ${esc(raw)}</b>.</div>`;
+    printBtn.style.display = 'none';
+    return;
+  }
+
+  // Domyślnie zaznaczamy wszystkie znalezione pozycje tego Stylingu (możesz odznaczyć zbędne)
+  matched.forEach(r => quickLabelSelectedIds.add(r.id));
+
+  box.innerHTML = matched.map(r => `
+    <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1.5px solid #d0d7de;border-radius:10px;background:#f8fafc;cursor:pointer">
+      <input type="checkbox" data-ql-id="${esc(r.id)}" checked style="margin-top:3px;transform:scale(1.2)">
+      <div style="font-size:13.5px;line-height:1.4;color:#18212b">
+        <div>
+          <b>Styling ${esc(r.styling)}</b>
+          ${r.completeId ? `<span class="badge" style="margin-left:6px">${esc(r.completeId)}</span>` : ''}
+          • <b>${esc(String(r.quantity))} szt.</b>
+          • Regał: <span class="badge">${esc(r.location)}</span>
+        </div>
+        <div style="color:#475467;margin-top:2px">
+          ${esc(r.size || '—')} ${r.productNumber ? `• OEM: <code>${esc(r.productNumber)}</code>` : ''}
+        </div>
+        ${r.notes ? `<div style="color:#66727f;font-size:12px;margin-top:2px">${esc(r.notes)}</div>` : ''}
+      </div>
+    </label>
+  `).join('');
+
+  printBtn.style.display = 'inline-flex';
+  printBtn.textContent = `🖨 Drukuj etykietę A4 (${matched.length})`;
+}
+
+function openQuickLabelModal(){
+  const modal = $('#quickLabelModal');
+  const inp = $('#quickLabelStyleInput');
+  if(!modal || !inp) return;
+  inp.value = '';
+  renderQuickLabelMatches();
+  modal.classList.add('open');
+  setTimeout(() => inp.focus(), 50);
+}
+
+function closeQuickLabelModal(){
+  $('#quickLabelModal')?.classList.remove('open');
+}
+
+function printCustomRimLabelA4(selectedRims){
+  if(!selectedRims || !selectedRims.length){
+    showAppToast('Zaznacz przynajmniej jedną pozycję do wydruku.', 'error');
+    return;
+  }
+
+  // Grupujemy po ID Kompletu (K1, K2...), a luźne sztuki z tego samego Stylingu łączymy w jedną zbiorczą kartę etykiety
+  const first = selectedRims.at(0);
+  const totalQty = selectedRims.reduce((s, x) => s + (Number(x.quantity) || 0), 0);
+  const locations = [...new Set(selectedRims.map(x => x.location).filter(Boolean))].join(' / ');
+  const completeIds = [...new Set(selectedRims.map(x => String(x.completeId || '').trim().toUpperCase()).filter(Boolean))].join(' / ');
+  const stylingDigits = String(first?.styling || '').replace(/\D/g, '') || first?.styling || '—';
+  const today = new Date().toLocaleDateString('pl-PL');
+
+  const rowsHtml = selectedRims.map(item => `
+    <div class="axle-row">
+      <div><b>${esc(String(item.quantity))} szt.</b> • ${esc(item.size || '—')} ${item.productNumber ? `• OEM: <b>${esc(item.productNumber)}</b>` : ''} ${item.location ? `• Regał: <b>${esc(item.location)}</b>` : ''}</div>
+      ${item.notes ? `<div class="notes">${esc(item.notes)}</div>` : ''}
+    </div>
+  `).join('');
+
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if(!win){
+    showAppToast('Przeglądarka zablokowała okno wydruku — zezwól na wyskakujące okienka.', 'error');
+    return;
+  }
+  win.document.write(`<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Etykieta Styling ${esc(stylingDigits)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; padding: 0; color: #111; }
+    .label-card { border: 3px solid #111; border-radius: 8px; padding: 18px 20px; width: 100%; max-width: 185mm; min-height: 125mm; display: flex; flex-direction: column; justify-content: space-between; }
+    .label-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2.5px solid #111; padding-bottom: 12px; }
+    .tag { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #444; }
+    .styling { font-size: 42px; font-weight: 900; line-height: 1.05; margin-top: 4px; }
+    .badges { text-align: right; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+    .badge-k { background: #111; color: #fff; font-size: 24px; font-weight: 900; padding: 4px 14px; border-radius: 5px; }
+    .badge-qty { border: 2px solid #111; font-size: 18px; font-weight: 800; padding: 3px 12px; border-radius: 5px; }
+    .loc-box { background: #f2f4f7; border: 2px solid #111; border-radius: 6px; padding: 12px 14px; margin: 14px 0; display: flex; justify-content: space-between; align-items: center; }
+    .loc-label { font-size: 13px; font-weight: 700; color: #333; }
+    .loc-val { font-size: 30px; font-weight: 900; }
+    .details { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+    .axle-row { border-left: 4px solid #111; padding-left: 10px; font-size: 16px; line-height: 1.4; }
+    .notes { font-size: 14px; color: #333; margin-top: 3px; }
+    .label-foot { border-top: 1.5px dashed #666; padding-top: 8px; margin-top: 12px; font-size: 12px; color: #555; text-align: right; }
+  </style></head><body>
+    <div class="label-card">
+      <div class="label-top">
+        <div>
+          <div class="tag">${totalQty >= 4 ? 'KOMPLET FELG' : 'ETYKIETA MAGAZYNOWA'}</div>
+          <div class="styling">STYLING ${esc(stylingDigits)}</div>
+        </div>
+        <div class="badges">
+          ${completeIds ? `<div class="badge-k">${esc(completeIds)}</div>` : ''}
+          <div class="badge-qty">${totalQty} szt.</div>
+        </div>
+      </div>
+      <div class="loc-box">
+        <span class="loc-label">LOKALIZACJA / REGAŁ:</span>
+        <span class="loc-val">${esc(locations || '—')}</span>
+      </div>
+      <div class="details">${rowsHtml}</div>
+      <div class="label-foot">Data wydruku: ${today}</div>
+    </div>
+  <script>window.onload=function(){window.print();};<\/script></body></html>`);
+  win.document.close();
+}
+
+$('#openQuickLabelModalBtn')?.addEventListener('click', openQuickLabelModal);
+$('#closeQuickLabelModal')?.addEventListener('click', closeQuickLabelModal);
+$('#cancelQuickLabelBtn')?.addEventListener('click', closeQuickLabelModal);
+$('#quickLabelModal')?.addEventListener('click', e => { if(e.target === $('#quickLabelModal')) closeQuickLabelModal(); });
+$('#quickLabelStyleInput')?.addEventListener('input', renderQuickLabelMatches);
+$('#quickLabelStyleInput')?.addEventListener('keydown', e => {
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    const list = rims.filter(r => quickLabelSelectedIds.has(r.id));
+    if(list.length) printCustomRimLabelA4(list);
+  }
+});
+$('#quickLabelMatches')?.addEventListener('change', e => {
+  const cb = e.target.closest('[data-ql-id]');
+  if(!cb) return;
+  if(cb.checked) quickLabelSelectedIds.add(cb.dataset.qlId);
+  else quickLabelSelectedIds.delete(cb.dataset.qlId);
+  const printBtn = $('#printQuickLabelBtn');
+  if(printBtn) printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
+});
+$('#printQuickLabelBtn')?.addEventListener('click', () => {
+  const list = rims.filter(r => quickLabelSelectedIds.has(r.id));
+  printCustomRimLabelA4(list);
+});
 updateBackupInfo();
 render();
 renderRims();
