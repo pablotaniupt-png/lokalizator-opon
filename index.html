@@ -1454,14 +1454,6 @@ function printCustomRimLabelA4(selectedRims){
     </div>
   `;
 
-  sheetHost.innerHTML = `<div class="sheet">${Array.from({ length: copies }, () => singleCardHtml).join('')}</div>`;
-  closeQuickLabelModal();
-  setTimeout(() => window.print(), 80);
-}
-
-
-  const allCardsHtml = Array.from({ length: copies }, () => singleCardHtml).join('');
-
   const win = window.open('', '_blank', 'width=900,height=750');
   if(!win){
     showAppToast('Przeglądarka zablokowała okno wydruku — zezwól na wyskakujące okienka.', 'error');
