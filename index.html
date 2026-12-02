@@ -1378,6 +1378,108 @@ function suggestTiresForRims(selectedRims){
   if(selectedRims.length === 1) return suggestSingleTireForRim(selectedRims.at(0));
   return ''; // Przy 2 osiach każda etykieta dostanie automatycznie własny rozmiar opony Przód / Tył
 }
+  function renderQuickLabelListHtml(matched){
+  return matched.map(r => {
+    const isCatalog = String(r.id).startsWith('cat_');
+    return `
+      <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1.5px solid ${isCatalog?'#b7dfd6':'#d0d7de'};border-radius:10px;background:${isCatalog?'#f2fbf9':'#f8fafc'};cursor:pointer">
+        <input type="checkbox" data-ql-id="${esc(r.id)}" ${quickLabelSelectedIds.has(r.id)?'checked':''} style="margin-top:3px;transform:scale(1.2)">
+        <div style="font-size:13.5px;line-height:1.4;color:#18212b">
+          <div>
+            <b>WZ ${esc(String(r.styling).replace(/^styling\s*/i, '').trim())}</b>
+            ${isCatalog
+              ? '<span class="badge" style="margin-left:6px;background:#e1f5f0;color:#0f5145">Z katalogu</span>'
+              : (r.completeId ? `<span class="badge" style="margin-left:6px">${esc(r.completeId)}</span>` : `<span class="badge" style="margin-left:6px">Magazyn: ${esc(r.location)}</span>`)}
+          </div>
+          <div style="color:#475467;margin-top:2px">
+            ${esc(r.size || '—')} ${r.productNumber ? `• OEM: <code>${esc(r.productNumber)}</code>` : ''}
+          </div>
+          ${r.notes ? `<div style="color:#66727f;font-size:12px;margin-top:2px">${esc(r.notes)}</div>` : ''}
+        </div>
+      </label>
+    `;
+  }).join('');
+}
+
+async function renderQuickLabelMatches(){
+  const raw = String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '');
+  if($('#quickLabelStyleInput')) $('#quickLabelStyleInput').value = raw;
+  const box = $('#quickLabelMatches');
+  const printBtn = $('#printQuickLabelBtn');
+  if(!box || !printBtn) return;
+
+  quickLabelSelectedIds.clear();
+  quickLabelCatalogItems = [];
+
+  if(!raw){
+    box.innerHTML = '<div style="color:#66727f;font-size:13px">Wpisz cyfry Stylingu (np. <b>87</b> lub <b>666</b>), aby pobrać dane z magazynu i katalogu.</div>';
+    printBtn.style.display = 'none';
+    if($('#quickLabelTiresInput')) $('#quickLabelTiresInput').value = '';
+    return;
+  }
+
+  const stockMatched = rims.filter(r => String(r.styling || '').replace(/\D/g, '') === raw);
+  stockMatched.forEach(r => quickLabelSelectedIds.add(r.id));
+
+  if(stockMatched.length){
+    box.innerHTML = renderQuickLabelListHtml(stockMatched) + '<div style="color:#66727f;font-size:12px;padding:4px 2px">Sprawdzam dodatkowe warianty w katalogu…</div>';
+    updateQuickLabelTiresHint();
+    printBtn.style.display = 'inline-flex';
+    printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
+  } else {
+    box.innerHTML = '<div style="color:#66727f;font-size:13px">Szukam w katalogu dla <b>WZ ' + esc(raw) + '</b>…</div>';
+    printBtn.style.display = 'none';
+  }
+
+  try{
+    const res = await jsonp({ action: 'lookupStyling', styling: raw });
+    if(String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '') !== raw) return;
+
+    const catRaw = Array.isArray(res?.items) ? res.items : (Array.isArray(res?.matches) ? res.matches : []);
+    const existingOems = new Set(stockMatched.map(x => String(x.productNumber || '').trim().toUpperCase()).filter(Boolean));
+
+    quickLabelCatalogItems = catRaw
+      .filter(m => String(m.styling || '').replace(/\D/g, '') === raw)
+      .filter(m => {
+        const oem = String(m.productNumber || '').trim().toUpperCase();
+        return !oem || !existingOems.has(oem);
+      })
+      .map((m, idx) => normalizeRim({
+        id: 'cat_' + raw + '_' + idx,
+        completeId: '',
+        styling: m.styling || raw,
+        size: m.size || '',
+        productNumber: m.productNumber || '',
+        quantity: 1,
+        location: '',
+        notes: m.notes || ''
+      }));
+
+    if(!stockMatched.length && quickLabelCatalogItems.length){
+      quickLabelCatalogItems.forEach(item => quickLabelSelectedIds.add(item.id));
+    }
+
+    const combined = [...stockMatched, ...quickLabelCatalogItems];
+    if(!combined.length){
+      box.innerHTML = `<div style="color:#b42318;font-size:13px">Brak danych w magazynie i w katalogu dla <b>WZ ${esc(raw)}</b>.</div>`;
+      printBtn.style.display = 'none';
+      if($('#quickLabelTiresInput')) $('#quickLabelTiresInput').value = '';
+      return;
+    }
+
+    box.innerHTML = renderQuickLabelListHtml(combined);
+    updateQuickLabelTiresHint();
+    printBtn.style.display = 'inline-flex';
+    printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
+  } catch(err){
+    if(!stockMatched.length){
+      box.innerHTML = `<div style="color:#b42318;font-size:13px">Nie znaleziono na magazynie (błąd odczytu katalogu).</div>`;
+    } else {
+      box.innerHTML = renderQuickLabelListHtml(stockMatched);
+    }
+  }
+}
+
 function openQuickLabelModal(){
   const modal = $('#quickLabelModal');
   const inp = $('#quickLabelStyleInput');
