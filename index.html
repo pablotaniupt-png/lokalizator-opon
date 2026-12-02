@@ -1378,6 +1378,13 @@ function suggestTiresForRims(selectedRims){
   if(selectedRims.length === 1) return suggestSingleTireForRim(selectedRims.at(0));
   return ''; // Przy 2 osiach każda etykieta dostanie automatycznie własny rozmiar opony Przód / Tył
 }
+  function updateQuickLabelTiresHint(){
+  const inp = $('#quickLabelTiresInput');
+  if(!inp) return;
+  const list = getAllQuickLabelPool().filter(r => quickLabelSelectedIds.has(r.id));
+  inp.value = list.length ? suggestTiresForRims(list) : '';
+}
+
   function renderQuickLabelListHtml(matched){
   return matched.map(r => {
     const isCatalog = String(r.id).startsWith('cat_');
