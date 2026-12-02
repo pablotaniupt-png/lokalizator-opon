@@ -294,6 +294,25 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     <div class="field">
       <label>Wpisz sam numer Styling (tylko cyfry, np. 87, 706, 787) *</label>
       <input id="quickLabelStyleInput" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="np. 87" autocomplete="off">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+      <div class="field">
+        <label>Rodzaj etykiety</label>
+        <select id="quickLabelMode">
+          <option value="KOMPLET">Komplet (4 szt.)</option>
+          <option value="PARA">Para (2 szt.)</option>
+          <option value="SZTUKA" selected>Pojedyncza felga (1 szt.)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Ile etykiet na kartce A4</label>
+        <select id="quickLabelCopies">
+          <option value="1">1 etykieta</option>
+          <option value="2">2 etykiety</option>
+          <option value="4" selected>4 etykiety (cała strona A4)</option>
+        </select>
+      </div>
+    </div>
+
     </div>
     <div id="quickLabelMatches" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto"></div>
     <div class="actions" style="margin-top:16px">
@@ -1375,67 +1394,106 @@ function printCustomRimLabelA4(selectedRims){
     return;
   }
 
-  // Grupujemy po ID Kompletu (K1, K2...), a luźne sztuki z tego samego Stylingu łączymy w jedną zbiorczą kartę etykiety
   const first = selectedRims.at(0);
-  const totalQty = selectedRims.reduce((s, x) => s + (Number(x.quantity) || 0), 0);
-  const locations = [...new Set(selectedRims.map(x => x.location).filter(Boolean))].join(' / ');
-  const completeIds = [...new Set(selectedRims.map(x => String(x.completeId || '').trim().toUpperCase()).filter(Boolean))].join(' / ');
-  const stylingDigits = String(first?.styling || '').replace(/\D/g, '') || first?.styling || '—';
-  const today = new Date().toLocaleDateString('pl-PL');
+  const wzCode = String(first?.styling || '').replace(/^styling\s*/i, '').trim() || '—';
+  const tiresText = String($('#quickLabelTiresInput')?.value || '').trim();
+  const mode = $('#quickLabelMode')?.value || 'SZTUKA';
+  const copies = Math.max(1, Math.min(4, Number($('#quickLabelCopies')?.value) || 1));
 
-  const rowsHtml = selectedRims.map(item => `
-    <div class="axle-row">
-      <div><b>${esc(String(item.quantity))} szt.</b> • ${esc(item.size || '—')} ${item.productNumber ? `• OEM: <b>${esc(item.productNumber)}</b>` : ''} ${item.location ? `• Regał: <b>${esc(item.location)}</b>` : ''}</div>
-      ${item.notes ? `<div class="notes">${esc(item.notes)}</div>` : ''}
+  const modeTitle = mode === 'KOMPLET' ? 'KOMPLET FELG' : (mode === 'PARA' ? 'PARA FELG' : 'FELGA ALUMINIOWA');
+  const modeBadge = mode === 'KOMPLET' ? 'KOMPLET' : (mode === 'PARA' ? 'PARA' : '1 SZT.');
+
+  // Sortujemy: Przód na górze, Tył pod spodem
+  const sorted = [...selectedRims].sort((a, b) => {
+    const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
+    const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
+    return aF - bF;
+  });
+
+  const rowsHtml = sorted.map(item => {
+    const spec = parseAxleSpec(item);
+    // Wyciągamy z uwag ewentualny model auta (np. tekst w nawiasie "(BMW X5 E53)") bez zbędnych dopisków magazynowych
+    const carModelMatch = String(item.notes || '').match(/\(([^)]+)\)/);
+    const carModel = carModelMatch ? carModelMatch.at(1) : '';
+    return `
+      <div class="spec-box">
+        <div class="spec-head">
+          <span class="axle-pill">${esc(spec.axleLabel)}</span>
+          ${item.productNumber ? `<span class="oem-pill">OEM: ${esc(item.productNumber)}</span>` : ''}
+        </div>
+        <div class="spec-grid">
+          <div><span class="lbl">ROZMIAR:</span> <b>${esc(spec.dimText)}</b></div>
+          <div><span class="lbl">ET:</span> <b>${esc(spec.etText)}</b></div>
+          ${spec.pcdText ? `<div><span class="lbl">ROZSTAW:</span> <b>${esc(spec.pcdText)}</b></div>` : ''}
+        </div>
+        ${carModel ? `<div class="car-model">${esc(carModel)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  const singleCardHtml = `
+    <div class="rect-card">
+      <div>
+        <div class="top-bar">
+          <div>
+            <div class="wz-title">WZ ${esc(wzCode)}</div>
+            <div class="sub-tag">${esc(modeTitle)}</div>
+          </div>
+          <div class="badge-mode">${esc(modeBadge)}</div>
+        </div>
+        <div class="specs-list">${rowsHtml}</div>
+      </div>
+      <div class="tires-box">
+        <div class="tires-title">OPONY:</div>
+        <div class="tires-val">${esc(tiresText || '........................................................................')}</div>
+      </div>
     </div>
-  `).join('');
+  `;
 
-  const win = window.open('', '_blank', 'width=900,height=700');
+  const allCardsHtml = Array.from({ length: copies }, () => singleCardHtml).join('');
+
+  const win = window.open('', '_blank', 'width=900,height=750');
   if(!win){
     showAppToast('Przeglądarka zablokowała okno wydruku — zezwól na wyskakujące okienka.', 'error');
     return;
   }
-  win.document.write(`<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Etykieta Styling ${esc(stylingDigits)}</title>
+  win.document.write(`<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Etykieta WZ ${esc(wzCode)}</title>
   <style>
-    @page { size: A4 portrait; margin: 12mm; }
+    @page { size: A4 portrait; margin: 8mm; }
     * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
     body { margin: 0; padding: 0; color: #111; }
-    .label-card { border: 3px solid #111; border-radius: 8px; padding: 18px 20px; width: 100%; max-width: 185mm; min-height: 125mm; display: flex; flex-direction: column; justify-content: space-between; }
-    .label-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2.5px solid #111; padding-bottom: 12px; }
-    .tag { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #444; }
-    .styling { font-size: 42px; font-weight: 900; line-height: 1.05; margin-top: 4px; }
-    .badges { text-align: right; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-    .badge-k { background: #111; color: #fff; font-size: 24px; font-weight: 900; padding: 4px 14px; border-radius: 5px; }
-    .badge-qty { border: 2px solid #111; font-size: 18px; font-weight: 800; padding: 3px 12px; border-radius: 5px; }
-    .loc-box { background: #f2f4f7; border: 2px solid #111; border-radius: 6px; padding: 12px 14px; margin: 14px 0; display: flex; justify-content: space-between; align-items: center; }
-    .loc-label { font-size: 13px; font-weight: 700; color: #333; }
-    .loc-val { font-size: 30px; font-weight: 900; }
-    .details { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-    .axle-row { border-left: 4px solid #111; padding-left: 10px; font-size: 16px; line-height: 1.4; }
-    .notes { font-size: 14px; color: #333; margin-top: 3px; }
-    .label-foot { border-top: 1.5px dashed #666; padding-top: 8px; margin-top: 12px; font-size: 12px; color: #555; text-align: right; }
+    .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+    .rect-card {
+      border: 2.5px solid #111;
+      border-radius: 6px;
+      padding: 12px 14px;
+      height: 136mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-inside: avoid;
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #111; padding-bottom: 9px; margin-bottom: 10px; }
+    .wz-title { font-size: 38px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+    .sub-tag { font-size: 11px; font-weight: 800; color: #444; margin-top: 4px; letter-spacing: .05em; }
+    .badge-mode { background: #111; color: #fff; font-size: 14px; font-weight: 900; padding: 5px 10px; border-radius: 4px; letter-spacing: .04em; }
+    .specs-list { display: flex; flex-direction: column; gap: 9px; }
+    .spec-box { border: 1.5px solid #222; border-radius: 5px; padding: 8px 10px; background: #fff; }
+    .spec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .axle-pill { background: #111; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 3px; }
+    .oem-pill { font-size: 12px; font-weight: 800; color: #222; }
+    .spec-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+    .lbl { font-size: 11px; font-weight: 700; color: #444; }
+    .car-model { font-size: 12px; font-weight: 700; color: #333; margin-top: 6px; border-top: 1px dashed #bbb; padding-top: 4px; }
+    .tires-box { border: 2px solid #111; border-radius: 5px; padding: 8px 10px; background: #fafafa; }
+    .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+    .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
   </style></head><body>
-    <div class="label-card">
-      <div class="label-top">
-        <div>
-          <div class="tag">${totalQty >= 4 ? 'KOMPLET FELG' : 'ETYKIETA MAGAZYNOWA'}</div>
-          <div class="styling">STYLING ${esc(stylingDigits)}</div>
-        </div>
-        <div class="badges">
-          ${completeIds ? `<div class="badge-k">${esc(completeIds)}</div>` : ''}
-          <div class="badge-qty">${totalQty} szt.</div>
-        </div>
-      </div>
-      <div class="loc-box">
-        <span class="loc-label">LOKALIZACJA / REGAŁ:</span>
-        <span class="loc-val">${esc(locations || '—')}</span>
-      </div>
-      <div class="details">${rowsHtml}</div>
-      <div class="label-foot">Data wydruku: ${today}</div>
-    </div>
+    <div class="sheet">${allCardsHtml}</div>
   <script>window.onload=function(){window.print();};<\/script></body></html>`);
   win.document.close();
 }
+
 
 $('#openQuickLabelModalBtn')?.addEventListener('click', openQuickLabelModal);
 $('#closeQuickLabelModal')?.addEventListener('click', closeQuickLabelModal);
