@@ -658,10 +658,7 @@ function render(){
   const locs=locations();
   const selectedLocation=$('#filterLocation').value;
   const selectedStatus=$('#filterStatus').value;
-  $('#statTotal').textContent=tires.length;
-  $('#statStock').textContent=tires.filter(t=>t.status==='Na magazynie').length;
-  $('#statLocations').textContent=locs.length;
-  $('#statRecent').textContent=tires.filter(t=>Date.now()-new Date(t.createdAt).getTime()<7*864e5).length;
+
   $('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
   if([...$('#filterStatus').options].some(o=>o.value===selectedStatus))$('#filterStatus').value=selectedStatus;
