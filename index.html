@@ -119,7 +119,26 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="card"><h3>Szybki start</h3><p class="label">Dodaj oponę i korzystaj z wyszukiwarki. Dane są wspólne dla wszystkich urządzeń korzystających z tej aplikacji.</p></div>
 </div>
 </section>
-
+<section id="tires" class="view">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<div><h2 style="margin:0 0 4px">Dodaj oponę</h2><div class="label">Wpisz dane opony i przypisz jej miejsce w magazynie.</div></div>
+</div>
+<form id="quickTireForm" style="margin-top:16px">
+<div class="form-grid">
+<div class="field full">
+<label>1. Marka (i opcjonalnie model)</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Michelin">Michelin</button>
+<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Pirelli">Pirelli</button>
+<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Continental">Continental</button>
+<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Bridgestone">Bridgestone</button>
+<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Goodyear">Goodyear</button>
+<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Dunlop">Dunlop</button>
+<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Hankook">Hankook</button>
+</div>
+<input id="quickBrand" placeholder="Wybrana marka (opcjonalnie dopisz model)">
+</div>
 <div class="field full">
 <label>2. Rozmiar + Nośność + Rok DOT + Bieżnik <span class="label" style="display:inline">(same liczby, np. <b>2753520 102 20 6,3</b>)</span></label>
 <input id="quickSize" inputmode="decimal" placeholder="np. 2753520 102 20 6,3">
