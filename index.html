@@ -77,36 +77,36 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 
 <section id="dashboard" class="view active">
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
-  <button type="button" class="btn primary" id="dashQuickAddTireBtn" style="padding:14px 12px;font-size:15px;font-weight:800;justify-content:center">+ Dodaj oponę</button>
-  <button type="button" class="btn primary" id="dashQuickAddRimBtn" style="padding:14px 12px;font-size:15px;font-weight:800;justify-content:center">+ Dodaj felgę</button>
+  <button type="button" class="btn" id="dashQuickAddTireBtn" style="padding:14px 12px;font-size:15px;font-weight:800;justify-content:center;background:#176b5b;color:#fff;border:1px solid #0f5145">+ Dodaj oponę</button>
+  <button type="button" class="btn" id="dashQuickAddRimBtn" style="padding:14px 12px;font-size:15px;font-weight:800;justify-content:center;background:#176b5b;color:#fff;border:1px solid #0f5145">+ Dodaj felgę</button>
 </div>
 
-<div class="hero"><h2>Gdzie znajduje się opona?</h2><p>Wpisz numer seryjny i od razu sprawdź jej lokalizację.</p>
-<div class="toolbar"><input id="quickSearch" class="search" placeholder="Wyszukaj numer seryjny..."><button class="btn primary" id="quickBtn">Szukaj</button><button type="button" class="btn" id="openQuickLabelModalBtn">🖨 Etykieta</button></div>
+<div class="hero" style="background:linear-gradient(135deg,#0f5145 0%,#176b5b 100%);color:#fff;border:1px solid #0f5145">
+  <h2 style="color:#fff">Gdzie znajduje się opona?</h2>
+  <p style="color:#d6eee8">Wpisz numer seryjny i od razu sprawdź jej lokalizację.</p>
+  <div class="toolbar">
+    <input id="quickSearch" class="search" placeholder="Wyszukaj numer seryjny..." style="background:#fff;color:#18212b">
+    <button class="btn" id="quickBtn" style="background:#0b3d34;color:#fff;border:1px solid #082e27;font-weight:700">Szukaj</button>
+    <button type="button" class="btn" id="openQuickLabelModalBtn" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-weight:700">🖨 Etykieta</button>
+  </div>
   <div id="quickResult" style="margin-top:12px"></div>
 </div>
 
-<div class="card" style="margin-top:16px">
-  <h2 style="margin-top:0">Szybkie szukanie felg (Styling lub OEM)</h2>
+<div class="card" style="margin-top:16px;border-top:4px solid #176b5b">
+  <h2 style="margin-top:0;color:#0f5145">Szybkie szukanie felg (Styling lub OEM)</h2>
   <p class="label" style="margin-top:0">Wpisz mniej niż 7 znaków (np. <b>87</b>), aby szukać po Stylingu, lub dokładnie 7 znaków (np. <b>6753516</b>), aby szukać po numerze OEM.</p>
   <div class="toolbar" style="margin-bottom:0">
     <input id="dashRimSmartInput" class="search" placeholder="Styling (< 7 znaków) lub OEM (7 znaków)..." autocomplete="off">
-    <button type="button" class="btn primary" id="dashRimSmartBtn">Szukaj felg</button>
+    <button type="button" class="btn" id="dashRimSmartBtn" style="background:#176b5b;color:#fff;border:1px solid #0f5145;font-weight:700">Szukaj felg</button>
   </div>
   <div id="dashRimSmartResult" style="margin-top:12px"></div>
 </div>
 
-<div class="grid stats" style="margin-top:16px">
-<div class="stat"><div class="label">Wszystkie opony</div><div class="n" id="statTotal">0</div></div>
-<div class="stat"><div class="label">Na magazynie</div><div class="n" id="statStock">0</div></div>
-<div class="stat"><div class="label">Lokalizacje</div><div class="n" id="statLocations">0</div></div>
-<div class="stat"><div class="label">Ostatnio dodane</div><div class="n" id="statRecent">0</div></div>
-</div>
 <div class="card" style="margin-top:16px">
 <h3 style="margin-top:0">Kopia zapasowa danych</h3>
 <p class="label">Aplikacja automatycznie tworzy wewnętrzną kopię danych. Dodatkowo możesz pobrać plik kopii na komputer, aby odzyskać dane nawet po usunięciu aplikacji.</p>
 <div class="toolbar" style="margin-bottom:0">
-<button type="button" class="btn primary" id="backupBtn">Pobierz kopię zapasową</button>
+<button type="button" class="btn primary" id="backupBtn" style="background:#176b5b;border-color:#0f5145">Pobierz kopię zapasową</button>
 <button type="button" class="btn" id="refreshBtn">↻ Odśwież dane</button>
 <button type="button" class="btn" id="restoreBtn">Przywróć kopię</button>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
