@@ -76,12 +76,27 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </header>
 
 <section id="dashboard" class="view active">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+  <button type="button" class="btn primary" id="dashQuickAddTireBtn" style="padding:14px 12px;font-size:15px;font-weight:800;justify-content:center">+ Dodaj oponę</button>
+  <button type="button" class="btn primary" id="dashQuickAddRimBtn" style="padding:14px 12px;font-size:15px;font-weight:800;justify-content:center">+ Dodaj felgę</button>
+</div>
+
 <div class="hero"><h2>Gdzie znajduje się opona?</h2><p>Wpisz numer seryjny i od razu sprawdź jej lokalizację.</p>
-<div class="toolbar"><input id="quickSearch" class="search" placeholder="Wyszukaj numer seryjny..."><button class="btn primary" id="quickBtn">Szukaj</button></div>
-<button type="button" class="btn" id="openQuickLabelModalBtn">🖨 Etykieta</button>
+<div class="toolbar"><input id="quickSearch" class="search" placeholder="Wyszukaj numer seryjny..."><button class="btn primary" id="quickBtn">Szukaj</button><button type="button" class="btn" id="openQuickLabelModalBtn">🖨 Etykieta</button></div>
   <div id="quickResult" style="margin-top:12px"></div>
 </div>
-<div class="grid stats">
+
+<div class="card" style="margin-top:16px">
+  <h2 style="margin-top:0">Szybkie szukanie felg (Styling lub OEM)</h2>
+  <p class="label" style="margin-top:0">Wpisz mniej niż 7 znaków (np. <b>87</b>), aby szukać po Stylingu, lub dokładnie 7 znaków (np. <b>6753516</b>), aby szukać po numerze OEM.</p>
+  <div class="toolbar" style="margin-bottom:0">
+    <input id="dashRimSmartInput" class="search" placeholder="Styling (< 7 znaków) lub OEM (7 znaków)..." autocomplete="off">
+    <button type="button" class="btn primary" id="dashRimSmartBtn">Szukaj felg</button>
+  </div>
+  <div id="dashRimSmartResult" style="margin-top:12px"></div>
+</div>
+
+<div class="grid stats" style="margin-top:16px">
 <div class="stat"><div class="label">Wszystkie opony</div><div class="n" id="statTotal">0</div></div>
 <div class="stat"><div class="label">Na magazynie</div><div class="n" id="statStock">0</div></div>
 <div class="stat"><div class="label">Lokalizacje</div><div class="n" id="statLocations">0</div></div>
@@ -104,27 +119,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="card"><h3>Szybki start</h3><p class="label">Dodaj oponę i korzystaj z wyszukiwarki. Dane są wspólne dla wszystkich urządzeń korzystających z tej aplikacji.</p></div>
 </div>
 </section>
-
-<section id="tires" class="view">
-<div class="card">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-<div><h2 style="margin:0 0 4px">Dodaj oponę</h2><div class="label">Wpisz dane opony i przypisz jej miejsce w magazynie.</div></div>
-</div>
-<form id="quickTireForm" style="margin-top:16px">
-<div class="form-grid">
-<div class="field full">
-<label>1. Marka (i opcjonalnie model)</label>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Michelin">Michelin</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Pirelli">Pirelli</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Continental">Continental</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Bridgestone">Bridgestone</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Goodyear">Goodyear</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Dunlop">Dunlop</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Hankook">Hankook</button>
-</div>
-<input id="quickBrand" placeholder="Wybrana marka (opcjonalnie dopisz model)">
-</div>
 
 <div class="field full">
 <label>2. Rozmiar + Nośność + Rok DOT + Bieżnik <span class="label" style="display:inline">(same liczby, np. <b>2753520 102 20 6,3</b>)</span></label>
@@ -1850,6 +1844,100 @@ $('#quickLabelMatches')?.addEventListener('change', e => {
 $('#printQuickLabelBtn')?.addEventListener('click', () => {
   const list = rims.filter(r => quickLabelSelectedIds.has(r.id));
   printCustomRimLabelA4(list);
+});
+  function runDashboardRimSmartSearch(){
+  const inp = $('#dashRimSmartInput');
+  const out = $('#dashRimSmartResult');
+  if(!inp || !out) return;
+
+  const raw = String(inp.value || '').trim();
+  if(!raw){
+    out.innerHTML = '<div style="color:#66727f;font-size:13px">Wpisz numer <b>Stylingu</b> (poniżej 7 znaków, np. <code>87</code>) lub <b>numer OEM</b> (dokładnie 7 znaków, np. <code>6753516</code>).</div>';
+    return;
+  }
+
+  const compact = raw.replace(/\s+/g, '');
+  let modeLabel = '';
+  let matches = [];
+
+  if(compact.length === 7){
+    modeLabel = `Szukam po numerze OEM (7 znaków): <b>${esc(compact)}</b>`;
+    const qLower = compact.toLowerCase();
+    matches = (rims || []).filter(r => String(r.productNumber || '').replace(/\s+/g, '').toLowerCase().includes(qLower));
+  } else if(compact.length < 7){
+    const digitsOnly = compact.replace(/\D/g, '');
+    modeLabel = `Szukam po Stylingu (&lt; 7 znaków): <b>${esc(compact)}</b>`;
+    matches = (rims || []).filter(r => {
+      const stRaw = String(r.styling || '').replace(/\s+/g, '').toLowerCase();
+      const stDigits = stRaw.replace(/\D/g, '');
+      if(digitsOnly) return stDigits === digitsOnly;
+      return stRaw === compact.toLowerCase();
+    });
+  } else {
+    modeLabel = `Szukam frazy: <b>${esc(compact)}</b>`;
+    const qLower = compact.toLowerCase();
+    matches = (rims || []).filter(r =>
+      String(r.productNumber || '').toLowerCase().includes(qLower) ||
+      String(r.styling || '').toLowerCase().includes(qLower)
+    );
+  }
+
+  if(!matches.length){
+    out.innerHTML = `<div style="font-size:12px;color:#66727f;margin-bottom:4px">${modeLabel}</div><div style="color:#b42318;font-size:13.5px">Brak pasujących felg w bazie.</div>`;
+    return;
+  }
+
+  const totalQty = matches.reduce((s, x) => s + (Number(x.quantity) || 0), 0);
+  out.innerHTML = `
+    <div style="font-size:12px;color:#0f5145;margin-bottom:8px">${modeLabel} • Znaleziono pozycji: <b>${matches.length}</b> (łącznie <b>${totalQty} szt.</b>)</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${matches.map(r => `
+        <div style="border:1.5px solid #d0d7de;border-radius:10px;padding:10px 12px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div style="font-size:13.5px;line-height:1.4">
+            <div>
+              <b style="font-size:15px">WZ ${esc(r.styling)}</b>
+              ${r.completeId ? `<span class="badge" style="margin-left:6px;background:#0f5145;color:#fff">${esc(r.completeId)}</span>` : ''}
+              • <b>${esc(String(r.quantity))} szt.</b>
+              • Regał: <span class="badge" style="font-size:14px;font-weight:800">${esc(r.location)}</span>
+            </div>
+            <div style="color:#475467;margin-top:2px">
+              ${esc(r.size || '—')} ${r.productNumber ? `• OEM: <code>${esc(r.productNumber)}</code>` : ''}
+            </div>
+            ${r.notes ? `<div style="color:#66727f;font-size:12px;margin-top:2px">${esc(r.notes)}</div>` : ''}
+          </div>
+          <button type="button" class="btn primary" data-dash-rim-edit="${esc(r.id)}">Edytuj</button>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+$('#dashQuickAddTireBtn')?.addEventListener('click', () => {
+  document.querySelector('.nav button[data-view="tires"]')?.click();
+  setTimeout(() => $('#quickBrand')?.focus(), 50);
+});
+
+$('#dashQuickAddRimBtn')?.addEventListener('click', () => {
+  document.querySelector('.nav button[data-view="rims"]')?.click();
+  setTimeout(() => $('#quickRimStyling')?.focus(), 50);
+});
+
+$('#dashRimSmartBtn')?.addEventListener('click', runDashboardRimSmartSearch);
+$('#dashRimSmartInput')?.addEventListener('input', runDashboardRimSmartSearch);
+$('#dashRimSmartInput')?.addEventListener('keydown', e => {
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    runDashboardRimSmartSearch();
+  }
+});
+$('#dashRimSmartResult')?.addEventListener('click', e => {
+  const editBtn = e.target.closest('[data-dash-rim-edit]');
+  if(!editBtn) return;
+  const id = editBtn.dataset.dashRimEdit;
+  document.querySelector('.nav button[data-view="rims"]')?.click();
+  setTimeout(() => {
+    document.querySelector(`[data-rim-edit="${id}"]`)?.click();
+  }, 60);
 });
 updateBackupInfo();
 render();
