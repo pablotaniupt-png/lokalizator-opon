@@ -376,112 +376,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   </div>
 </div>
 
-function normalizeSpokenPolishNumbers(text){
-  let s = String(text || '').toLowerCase().trim().replace(/[.,!?]+$/g, '');
-  s = s.replace(/\b(styling|st|numer|nr|oem|wzór|wzor|felga|opona)\b/gi, ' ').trim();
 
-  const wordsMap = {
-    'zero':'0','jeden':'1','jedynka':'1','raz':'1','dwa':'2','dwójka':'2','dwie':'2',
-    'trzy':'3','trójka':'3','cztery':'4','czwórka':'4','pięć':'5','piątka':'5',
-    'sześć':'6','szóstka':'6','siedem':'7','siódemka':'7','osiem':'8','ósemka':'8',
-    'dziewięć':'9','dziewiątka':'9','dziesięć':'10','jedenaście':'11','dwanaście':'12',
-    'trzynaście':'13','czternaście':'14','piętnaście':'15','szesnaście':'16',
-    'siedemnaście':'17','osiemnaście':'18','dziewiętnaście':'19',
-    'dwadzieścia':'20','trzydzieści':'30','czterdzieści':'40','pięćdziesiąt':'50',
-    'sześćdziesiąt':'60','siedemdziesiąt':'70','osiemdziesiąt':'80','dziewięćdziesiąt':'90',
-    'sto':'100','dwieście':'200','trzysta':'300','czterysta':'400','pięćset':'500',
-    'sześćset':'600','siedemset':'700','osiemset':'800','dziewięćset':'900'
-  };
-
-  const tokens = s.split(/[\s\-]+/).filter(Boolean);
-  if(tokens.length && tokens.every(t => /^\d+$/.test(t) || Object.prototype.hasOwnProperty.call(wordsMap, t))){
-    let out = '';
-    let acc = 0;
-    let hasAcc = false;
-    for(const t of tokens){
-      const valStr = /^\d+$/.test(t) ? t : wordsMap[t];
-      const num = Number(valStr);
-      if(tokens.length > 1 && num < 10 && !hasAcc){
-        out += valStr;
-      } else if(num >= 100 && num % 100 === 0){
-        if(hasAcc){ out += String(acc); acc = 0; }
-        acc = num; hasAcc = true;
-      } else if(num >= 20 && num % 10 === 0){
-        acc += num; hasAcc = true;
-      } else if(hasAcc && num < 20){
-        acc += num;
-        out += String(acc);
-        acc = 0; hasAcc = false;
-      } else {
-        if(hasAcc){ out += String(acc); acc = 0; hasAcc = false; }
-        out += valStr;
-      }
-    }
-    if(hasAcc) out += String(acc);
-    return out;
-  }
-
-  if(/^[\d\s\-]+$/.test(s)){
-    return s.replace(/[\s\-]+/g, '');
-  }
-  return s;
-}
-
-function startVoiceSearch(targetInput, triggerBtn, onDone){
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SpeechRec){
-    showAppToast('Twoja przeglądarka nie obsługuje wyszukiwania głosowego.', 'error');
-    return;
-  }
-
-  const rec = new SpeechRec();
-  rec.lang = 'pl-PL';
-  rec.interimResults = false;
-  rec.maxAlternatives = 1;
-
-  const origText = triggerBtn.textContent;
-  triggerBtn.textContent = '🔴 Słucham...';
-  triggerBtn.disabled = true;
-
-  rec.onresult = (event) => {
-    const rawSpoken = (event.results && event.results[0] && event.results[0][0]) ? event.results[0][0].transcript : '';
-    const cleaned = normalizeSpokenPolishNumbers(rawSpoken);
-    if(targetInput){
-      targetInput.value = cleaned;
-      targetInput.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    if(typeof onDone === 'function') onDone(cleaned);
-    showAppToast(`Usłyszałem: "${rawSpoken}" → szukam: "${cleaned}"`);
-  };
-
-  rec.onerror = (event) => {
-    if(event.error === 'not-allowed'){
-      showAppToast('Brak zgody na mikrofon — zezwól przeglądarce w pasku adresu.', 'error');
-    } else if(event.error !== 'aborted'){
-      showAppToast(`Błąd mikrofonu (${event.error}) — spróbuj ponownie.`, 'error');
-    }
-  };
-
-  rec.onend = () => {
-    triggerBtn.textContent = origText;
-    triggerBtn.disabled = false;
-  };
-
-  try{
-    rec.start();
-  } catch(e){
-    triggerBtn.textContent = origText;
-    triggerBtn.disabled = false;
-  }
-}
-
-$('#voiceTireSearchBtn')?.addEventListener('click', function(){
-  startVoiceSearch($('#quickSearch'), this, () => $('#quickBtn')?.click());
-});
-
-$('#voiceRimSearchBtn')?.addEventListener('click', function(){
-  startVoiceSearch($('#dashRimSmartInput'), this, () => runDashboardRimSmartSearch());
-});
 
 <script>
 const SCRIPT_ID = "AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA";
@@ -2064,7 +1959,112 @@ $('#dashRimSmartResult')?.addEventListener('click', e => {
     document.querySelector(`[data-rim-edit="${id}"]`)?.click();
   }, 60);
 });
- 
+ function normalizeSpokenPolishNumbers(text){
+  let s = String(text || '').toLowerCase().trim().replace(/[.,!?]+$/g, '');
+  s = s.replace(/\b(styling|st|numer|nr|oem|wzór|wzor|felga|opona)\b/gi, ' ').trim();
+
+  const wordsMap = {
+    'zero':'0','jeden':'1','jedynka':'1','raz':'1','dwa':'2','dwójka':'2','dwie':'2',
+    'trzy':'3','trójka':'3','cztery':'4','czwórka':'4','pięć':'5','piątka':'5',
+    'sześć':'6','szóstka':'6','siedem':'7','siódemka':'7','osiem':'8','ósemka':'8',
+    'dziewięć':'9','dziewiątka':'9','dziesięć':'10','jedenaście':'11','dwanaście':'12',
+    'trzynaście':'13','czternaście':'14','piętnaście':'15','szesnaście':'16',
+    'siedemnaście':'17','osiemnaście':'18','dziewiętnaście':'19',
+    'dwadzieścia':'20','trzydzieści':'30','czterdzieści':'40','pięćdziesiąt':'50',
+    'sześćdziesiąt':'60','siedemdziesiąt':'70','osiemdziesiąt':'80','dziewięćdziesiąt':'90',
+    'sto':'100','dwieście':'200','trzysta':'300','czterysta':'400','pięćset':'500',
+    'sześćset':'600','siedemset':'700','osiemset':'800','dziewięćset':'900'
+  };
+
+  const tokens = s.split(/[\s\-]+/).filter(Boolean);
+  if(tokens.length && tokens.every(t => /^\d+$/.test(t) || Object.prototype.hasOwnProperty.call(wordsMap, t))){
+    let out = '';
+    let acc = 0;
+    let hasAcc = false;
+    for(const t of tokens){
+      const valStr = /^\d+$/.test(t) ? t : wordsMap[t];
+      const num = Number(valStr);
+      if(tokens.length > 1 && num < 10 && !hasAcc){
+        out += valStr;
+      } else if(num >= 100 && num % 100 === 0){
+        if(hasAcc){ out += String(acc); acc = 0; }
+        acc = num; hasAcc = true;
+      } else if(num >= 20 && num % 10 === 0){
+        acc += num; hasAcc = true;
+      } else if(hasAcc && num < 20){
+        acc += num;
+        out += String(acc);
+        acc = 0; hasAcc = false;
+      } else {
+        if(hasAcc){ out += String(acc); acc = 0; hasAcc = false; }
+        out += valStr;
+      }
+    }
+    if(hasAcc) out += String(acc);
+    return out;
+  }
+
+  if(/^[\d\s\-]+$/.test(s)){
+    return s.replace(/[\s\-]+/g, '');
+  }
+  return s;
+}
+
+function startVoiceSearch(targetInput, triggerBtn, onDone){
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRec){
+    showAppToast('Twoja przeglądarka nie obsługuje wyszukiwania głosowego.', 'error');
+    return;
+  }
+
+  const rec = new SpeechRec();
+  rec.lang = 'pl-PL';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+
+  const origText = triggerBtn.textContent;
+  triggerBtn.textContent = '🔴 Słucham...';
+  triggerBtn.disabled = true;
+
+  rec.onresult = (event) => {
+    const rawSpoken = (event.results && event.results[0] && event.results[0][0]) ? event.results[0][0].transcript : '';
+    const cleaned = normalizeSpokenPolishNumbers(rawSpoken);
+    if(targetInput){
+      targetInput.value = cleaned;
+      targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if(typeof onDone === 'function') onDone(cleaned);
+    showAppToast(`Usłyszałem: "${rawSpoken}" → szukam: "${cleaned}"`);
+  };
+
+  rec.onerror = (event) => {
+    if(event.error === 'not-allowed'){
+      showAppToast('Brak zgody na mikrofon — zezwól przeglądarce w pasku adresu.', 'error');
+    } else if(event.error !== 'aborted'){
+      showAppToast(`Błąd mikrofonu (${event.error}) — spróbuj ponownie.`, 'error');
+    }
+  };
+
+  rec.onend = () => {
+    triggerBtn.textContent = origText;
+    triggerBtn.disabled = false;
+  };
+
+  try{
+    rec.start();
+  } catch(e){
+    triggerBtn.textContent = origText;
+    triggerBtn.disabled = false;
+  }
+}
+
+$('#voiceTireSearchBtn')?.addEventListener('click', function(){
+  startVoiceSearch($('#quickSearch'), this, () => $('#quickBtn')?.click());
+});
+
+$('#voiceRimSearchBtn')?.addEventListener('click', function(){
+  startVoiceSearch($('#dashRimSmartInput'), this, () => runDashboardRimSmartSearch());
+});
 updateBackupInfo();
 render();
 renderRims();
