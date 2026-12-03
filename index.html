@@ -86,6 +86,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   <p style="color:#d6eee8">Wpisz numer seryjny i od razu sprawdź jej lokalizację.</p>
   <div class="toolbar">
     <input id="quickSearch" class="search" placeholder="Wyszukaj numer seryjny..." style="background:#fff;color:#18212b">
+    <button type="button" class="btn" id="voiceTireSearchBtn" title="Szukaj głosem" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-size:16px;padding:0 12px">🎤</button>
     <button class="btn" id="quickBtn" style="background:#0b3d34;color:#fff;border:1px solid #082e27;font-weight:700">Szukaj</button>
   </div>
   <div id="quickResult" style="margin-top:12px"></div>
@@ -96,6 +97,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   <p style="color:#d6eee8">Wpisz mniej niż 7 znaków (np. <b>87</b>), aby szukać po Stylingu, lub dokładnie 7 znaków (np. <b>6753516</b>), aby szukać po numerze OEM.</p>
   <div class="toolbar" style="margin-bottom:0">
     <input id="dashRimSmartInput" class="search" placeholder="Styling (< 7 znaków) lub OEM (7 znaków)..." autocomplete="off" style="background:#fff;color:#18212b">
+    <button type="button" class="btn" id="voiceRimSearchBtn" title="Szukaj felg głosem" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-size:16px;padding:0 12px">🎤</button>
     <button type="button" class="btn" id="dashRimSmartBtn" style="background:#0b3d34;color:#fff;border:1px solid #082e27;font-weight:700">Szukaj felg</button>
     <button type="button" class="btn" id="openQuickLabelModalBtn" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-weight:700">🖨 Etykieta</button>
   </div>
@@ -374,6 +376,65 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   </div>
 </div>
 
+function startVoiceSearch(targetInput, triggerBtn, onDone){
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRec){
+    showAppToast('Twoja przeglądarka nie obsługuje wyszukiwania głosowego (użyj Chrome lub Safari).', 'error');
+    return;
+  }
+
+  const rec = new SpeechRec();
+  rec.lang = 'pl-PL';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+
+  const origText = triggerBtn.textContent;
+  triggerBtn.textContent = '🔴 Słucham...';
+  triggerBtn.disabled = true;
+
+  rec.onresult = (event) => {
+    let spoken = event.results[0][0].transcript || '';
+    // Usuwamy kropkę na końcu i łączymy dyktowane cyfry (np. "8 7." -> "87", "675 35 16" -> "6753516")
+    spoken = spoken.trim().replace(/[.,!?]+$/g, '');
+    if(/^[\d\s\-]+$/.test(spoken)){
+      spoken = spoken.replace(/[\s\-]+/g, '');
+    }
+    if(targetInput){
+      targetInput.value = spoken;
+      targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if(typeof onDone === 'function') onDone(spoken);
+    showAppToast(`Rozpoznano: "${spoken}"`);
+  };
+
+  rec.onerror = (event) => {
+    if(event.error === 'not-allowed'){
+      showAppToast('Brak zgody na mikrofon — zezwól przeglądarce w pasku adresu.', 'error');
+    } else if(event.error !== 'aborted'){
+      showAppToast('Nie udało się rozpoznać mowy — spróbuj ponownie.', 'error');
+    }
+  };
+
+  rec.onend = () => {
+    triggerBtn.textContent = origText;
+    triggerBtn.disabled = false;
+  };
+
+  try{
+    rec.start();
+  } catch(e){
+    triggerBtn.textContent = origText;
+    triggerBtn.disabled = false;
+  }
+}
+
+$('#voiceTireSearchBtn')?.addEventListener('click', function(){
+  startVoiceSearch($('#quickSearch'), this, () => $('#quickBtn')?.click());
+});
+
+$('#voiceRimSearchBtn')?.addEventListener('click', function(){
+  startVoiceSearch($('#dashRimSmartInput'), this, () => runDashboardRimSmartSearch());
+});
 
 <script>
 const SCRIPT_ID = "AKfycbwO7w7g9cGPZSjeWWvgjSdkH1Z2Tf6Jg7CSG9d21KzYyWr9Evb8niaavLO0GElqFI0bEA";
