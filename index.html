@@ -798,15 +798,24 @@ function renderRims(){
 
   const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value,setVal=setFilterEl?setFilterEl.value:'',sizeVal=sizeFilterEl?sizeFilterEl.value:'',sortVal=sortEl?sortEl.value:'';
 
-  let filtered=rims.filter(r=>{
+   let filtered=rims.filter(r=>{
     if(loc && r.location!==loc) return false;
     if(sizeVal && String(r.size||'').trim()!==sizeVal) return false;
 
     const cid=String(r.completeId||'').trim().toUpperCase();
-    if(setVal==='__SETS__' && !/^K\d+$/i.test(cid)) return false;
-    if(setVal==='__PAIRS__' && !/^PARA/i.test(cid)) return false;
-    if(setVal==='__LOOSE__' && cid) return false;
-    if(setVal && !setVal.startsWith('__') && cid!==setVal) return false;
+    const qty=Number(r.quantity)||0;
+
+    if(setVal==='__SETS__'){
+      const isSetId = /^K\s*\d+$/i.test(cid) || /^KOMPLET/i.test(cid);
+      if(!isSetId && qty<4) return false;
+    } else if(setVal==='__PAIRS__'){
+      const isPairId = /^PARA/i.test(cid) || /^P\s*\d+$/i.test(cid);
+      if(!isPairId) return false;
+    } else if(setVal==='__LOOSE__'){
+      if(cid) return false;
+    } else if(setVal){
+      if(cid!==setVal) return false;
+    }
 
     if(!rawQ) return true;
 
