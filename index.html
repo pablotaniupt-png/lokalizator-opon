@@ -2017,6 +2017,64 @@ $('#dashRimSmartResult')?.addEventListener('click', e => {
     document.querySelector(`[data-rim-edit="${id}"]`)?.click();
   }, 60);
 });
+  function startVoiceSearch(targetInput, triggerBtn, onDone){
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRec){
+    showAppToast('Twoja przeglądarka nie obsługuje wyszukiwania głosowego (użyj Chrome lub Safari).', 'error');
+    return;
+  }
+
+  const rec = new SpeechRec();
+  rec.lang = 'pl-PL';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+
+  const origText = triggerBtn.textContent;
+  triggerBtn.textContent = '🔴 Słucham...';
+  triggerBtn.disabled = true;
+
+  rec.onresult = (event) => {
+    let spoken = event.results.at(0).at(0).transcript || '';
+    spoken = spoken.trim().replace(/[.,!?]+$/g, '');
+    if(/^[\d\s\-]+$/.test(spoken)){
+      spoken = spoken.replace(/[\s\-]+/g, '');
+    }
+    if(targetInput){
+      targetInput.value = spoken;
+      targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if(typeof onDone === 'function') onDone(spoken);
+    showAppToast(`Rozpoznano: "${spoken}"`);
+  };
+
+  rec.onerror = (event) => {
+    if(event.error === 'not-allowed'){
+      showAppToast('Brak zgody na mikrofon — zezwól przeglądarce w pasku adresu.', 'error');
+    } else if(event.error !== 'aborted'){
+      showAppToast('Nie udało się rozpoznać mowy — spróbuj ponownie.', 'error');
+    }
+  };
+
+  rec.onend = () => {
+    triggerBtn.textContent = origText;
+    triggerBtn.disabled = false;
+  };
+
+  try{
+    rec.start();
+  } catch(e){
+    triggerBtn.textContent = origText;
+    triggerBtn.disabled = false;
+  }
+}
+
+$('#voiceTireSearchBtn')?.addEventListener('click', function(){
+  startVoiceSearch($('#quickSearch'), this, () => $('#quickBtn')?.click());
+});
+
+$('#voiceRimSearchBtn')?.addEventListener('click', function(){
+  startVoiceSearch($('#dashRimSmartInput'), this, () => runDashboardRimSmartSearch());
+});
 updateBackupInfo();
 render();
 renderRims();
