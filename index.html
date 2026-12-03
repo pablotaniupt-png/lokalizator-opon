@@ -214,17 +214,21 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 <div class="toolbar">
 <input id="rimSearch" class="search" placeholder="Szukaj po stylingu, numerze produktu lub lokalizacji">
-<select id="rimFilterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select><select id="rimFilterSize">
+<select id="rimFilterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select><select id="rimFilterSet">
+  <option value="">Wszystkie zestawy / wpisy</option>
+  <option value="__SETS__">Tylko komplety (K...)</option>
+  <option value="__PAIRS__">Tylko pary (PARA...)</option>
+  <option value="__LOOSE__">Luźne sztuki (bez ID)</option>
+</select>
+<select id="rimFilterSize">
   <option value="">Wszystkie rozmiary</option>
 </select>
 <select id="rimSortBy">
   <option value="">Sortuj: domyślnie</option>
   <option value="qty_desc">Ilość: od największej</option>
   <option value="qty_asc">Ilość: od najmniejszej</option>
-  <option value="oem_asc">Numer OEM: A → Z</option>
   <option value="styling_asc">Styling: rosnąco</option>
 </select>
-
 
 </div>
 <div id="rimSyncStatus" class="label" style="margin:-4px 0 12px">Łączenie ze wspólną bazą felg…</div>
@@ -757,8 +761,17 @@ function rimSizesList(){
   return [...sizes].sort((a, b) => a.localeCompare(b, 'pl', { numeric: true }));
 }
 
+function rimSetIds(){
+  const ids = new Set();
+  (rims || []).forEach(r => {
+    const cid = String(r.completeId || '').trim().toUpperCase();
+    if(cid) ids.add(cid);
+  });
+  return [...ids].sort((a, b) => a.localeCompare(b, 'pl', { numeric: true }));
+}
+
 function renderRims(){
-  const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),sizeFilterEl=$('#rimFilterSize'),sortEl=$('#rimSortBy'),searchEl=$('#rimSearch');
+  const rowsEl=$('#rimRows'),filterEl=$('#rimFilterLocation'),setFilterEl=$('#rimFilterSet'),sizeFilterEl=$('#rimFilterSize'),sortEl=$('#rimSortBy'),searchEl=$('#rimSearch');
   if(!rowsEl||!filterEl||!searchEl)return;
   const looseMixMap=getLooseMixCompleteMap();
 
@@ -766,20 +779,34 @@ function renderRims(){
   filterEl.innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selected))filterEl.value=selected;
 
+  if(setFilterEl){
+    const sets=rimSetIds(),selectedSet=setFilterEl.value;
+    setFilterEl.innerHTML=`
+      <option value="">Wszystkie zestawy / wpisy</option>
+      <option value="__SETS__">Tylko komplety (K...)</option>
+      <option value="__PAIRS__">Tylko pary (PARA...)</option>
+      <option value="__LOOSE__">Luźne sztuki (bez ID)</option>
+    ` + sets.map(s=>`<option value="${esc(s)}">Zestaw: ${esc(s)}</option>`).join('');
+    if(['','__SETS__','__PAIRS__','__LOOSE__',...sets].includes(selectedSet))setFilterEl.value=selectedSet;
+  }
+
   if(sizeFilterEl){
     const sizes=rimSizesList(),selectedSize=sizeFilterEl.value;
     sizeFilterEl.innerHTML='<option value="">Wszystkie rozmiary</option>'+sizes.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
     if(sizes.includes(selectedSize))sizeFilterEl.value=selectedSize;
   }
 
-  const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value,sizeVal=sizeFilterEl?sizeFilterEl.value:'',sortVal=sortEl?sortEl.value:'';
+  const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value,setVal=setFilterEl?setFilterEl.value:'',sizeVal=sizeFilterEl?sizeFilterEl.value:'',sortVal=sortEl?sortEl.value:'';
 
   let filtered=rims.filter(r=>{
     if(loc && r.location!==loc) return false;
     if(sizeVal && String(r.size||'').trim()!==sizeVal) return false;
 
     const cid=String(r.completeId||'').trim().toUpperCase();
-    if(activeRimSetBadgeFilter && cid!==activeRimSetBadgeFilter) return false;
+    if(setVal==='__SETS__' && !/^K\d+$/i.test(cid)) return false;
+    if(setVal==='__PAIRS__' && !/^PARA/i.test(cid)) return false;
+    if(setVal==='__LOOSE__' && cid) return false;
+    if(setVal && !setVal.startsWith('__') && cid!==setVal) return false;
 
     if(!rawQ) return true;
 
@@ -808,15 +835,6 @@ function renderRims(){
     filtered=[...filtered].sort((a,b)=>(Number(b.quantity)||0)-(Number(a.quantity)||0));
   }else if(sortVal==='qty_asc'){
     filtered=[...filtered].sort((a,b)=>(Number(a.quantity)||0)-(Number(b.quantity)||0));
-  }else if(sortVal==='oem_asc'){
-    filtered=[...filtered].sort((a,b)=>{
-      const oa=String(a.productNumber||'').trim();
-      const ob=String(b.productNumber||'').trim();
-      if(!oa && !ob) return 0;
-      if(!oa) return 1;
-      if(!ob) return -1;
-      return oa.localeCompare(ob,'pl',{numeric:true});
-    });
   }else if(sortVal==='styling_asc'){
     filtered=[...filtered].sort((a,b)=>String(a.styling||'').localeCompare(String(b.styling||''),'pl',{numeric:true}));
   }
@@ -824,7 +842,7 @@ function renderRims(){
   rowsEl.innerHTML=filtered.length?filtered.map(r=>{
     const mixGroup=looseMixMap.get(r.id);
     const cid=String(r.completeId||'').trim();
-    const isBadgeActive=activeRimSetBadgeFilter && cid.toUpperCase()===activeRimSetBadgeFilter;
+    const isBadgeActive=setVal && cid.toUpperCase()===setVal;
     const cidCell=cid
       ? `<button type="button" class="badge" data-rim-filter-set="${esc(cid.toUpperCase())}" title="${isBadgeActive?'Kliknij, aby pokazać wszystkie':'Filtruj tylko zestaw '+esc(cid.toUpperCase())}" style="cursor:pointer;border:none;${isBadgeActive?'background:#0f5145;color:#fff':''}">${esc(cid)}${isBadgeActive?' ×':''}</button>`
       : '—';
@@ -1178,9 +1196,9 @@ $('#rimForm').addEventListener('submit',async function(e){
 
 $('#rimRows').addEventListener('click',async function(e){
      const setBadge=e.target.closest('[data-rim-filter-set]');
-  if(setBadge){
+  if(setBadge && $('#rimFilterSet')){
     const target=setBadge.dataset.rimFilterSet;
-    activeRimSetBadgeFilter = (activeRimSetBadgeFilter === target) ? '' : target;
+    $('#rimFilterSet').value = ($('#rimFilterSet').value === target) ? '' : target;
     renderRims();
     return;
   }
@@ -1369,6 +1387,7 @@ $('#filterLocation')?.addEventListener('change',render);
 $('#filterStatus')?.addEventListener('change',render);
 $('#rimSearch')?.addEventListener('input',renderRims);
 $('#rimFilterLocation')?.addEventListener('change',renderRims);
+$('#rimFilterSet')?.addEventListener('change', renderRims);
 $('#rimFilterSize')?.addEventListener('change', renderRims);
 $('#rimSortBy')?.addEventListener('change', renderRims);
 $('#rimRefreshBtn')?.addEventListener('click',()=>syncRimsFromCloud());
