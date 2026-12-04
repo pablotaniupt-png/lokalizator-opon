@@ -966,9 +966,15 @@ async function lookupRimByStyling(stylingVal, prefix){
     const rawMatches=(res&&Array.isArray(res.matches))?res.matches:[];
     const targetDigits=q.replace(/\D/g,'');
     const matches=rawMatches.filter(m=>{
-      const itemDigits=String(m.styling||'').replace(/\D/g,'');
-      if(targetDigits) return itemDigits===targetDigits;
-      return String(m.styling||'').trim().toLowerCase()===q.toLowerCase();
+      const stText=String(m.styling||'').trim();
+      // Jeśli wpisano cyfry (np. 666), akceptujemy wyłącznie pozycje, w których główne oznaczenie Stylingu to dokładnie 666 (np. "666", "666M", "Styling 666")
+      if(targetDigits){
+        const cleaned=stText.replace(/^styling\s*/i,'').replace(/^wz[óo]r\s*/i,'').trim();
+        const leadingMatch=cleaned.match(/^(\d{1,4})/);
+        if(leadingMatch) return leadingMatch[1]===targetDigits;
+        return stText.replace(/\D/g,'')===targetDigits;
+      }
+      return stText.toLowerCase()===q.toLowerCase();
     });
     if(!box)return;
     if(!matches.length){
