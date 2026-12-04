@@ -965,13 +965,12 @@ async function lookupRimByStyling(stylingVal, prefix){
   }
   try{
     const res=await jsonp({action:'lookupByStyling',styling:q});
-    // Ignorujemy spóźnione odpowiedzi, jeśli użytkownik w międzyczasie wpisał kolejną cyfrę
     if(seq!==stylingLookupSeq) return;
     if(String($('#'+prefix+'Styling')?.value||'').trim()!==q) return;
 
     const rawMatches=(res&&Array.isArray(res.matches))?res.matches:[];
     const targetDigits=q.replace(/\D/g,'');
-    const matches=rawMatches.filter(m=>{
+    const filtered=rawMatches.filter(m=>{
       const stText=String(m.styling||'').trim();
       if(targetDigits){
         const cleaned=stText.replace(/^styling\s*/i,'').replace(/^wz[óo]r\s*/i,'').trim();
@@ -981,6 +980,15 @@ async function lookupRimByStyling(stylingVal, prefix){
       }
       return stText.toLowerCase()===q.toLowerCase();
     });
+
+    const seenKeys=new Set();
+    const matches=filtered.filter(m=>{
+      const key=`${String(m.productNumber||'').trim()}|${String(m.size||'').trim()}|${String(m.notes||'').trim()}`.toLowerCase();
+      if(seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
+
     if(!box)return;
     if(!matches.length){
       box.style.display='none';
@@ -1000,7 +1008,7 @@ async function lookupRimByStyling(stylingVal, prefix){
       `).join('');
     box.style.display='flex';
 
-        box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
+    box.querySelectorAll('[data-pick-idx]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const picked=matches[Number(btn.dataset.pickIdx)];
         if(!picked)return;
