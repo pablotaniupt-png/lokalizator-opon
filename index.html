@@ -2182,20 +2182,39 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
   this.disabled = true;
 
   rec.onresult = (e) => {
-    const raw = e.results[0][0].transcript || '';
-    const lower = raw.toLowerCase();
+    const raw = (e.results && e.results[0] && e.results[0][0]) ? e.results[0][0].transcript : '';
+    // Zamieniamy ewentualne liczebniki słowne na cyfry (np. "sześć sześć sześć" -> "666")
+    const normalized = typeof normalizeSpokenPolishNumbers === 'function' ? normalizeSpokenPolishNumbers(raw) : raw.toLowerCase();
+    const lower = normalized.toLowerCase();
 
-    // 1. Styling (np. "styling 87" lub "wzór 666")
-    const stMatch = lower.match(/(?:styling|wz[óo]r|st)\s*(\d+[a-z]?)/i);
-    if(stMatch && $('#quickRimStyling')){
-      $('#quickRimStyling').value = stMatch[1].toUpperCase();
-      $('#quickRimStyling').dispatchEvent(new Event('input', { bubbles: true }));
+    // 1. Szukamy numeru Stylingu: zarówno "styling 666", jak i samo "666" lub "666m"
+    let stylingCode = '';
+    const explicitSt = lower.match(/(?:styling|wz[óo]r|st)\s*(\d{1,4}[a-z]?)/i);
+    if(explicitSt){
+      stylingCode = explicitSt.at(1).toUpperCase();
+    } else {
+      // Jeśli powiedziano samo "666" lub pierwsza liczba ma 1-4 cyfry
+      const bareSt = lower.match(/\b(\d{1,4}[a-z]?)\b/i);
+      if(bareSt) stylingCode = bareSt.at(1).toUpperCase();
+    }
+
+    const stInp = $('#quickRimStyling');
+    if(stylingCode && stInp){
+      stInp.value = stylingCode;
+      stInp.dispatchEvent(new Event('input', { bubbles: true }));
+      stInp.dispatchEvent(new Event('change', { bubbles: true }));
+      // Uruchamiamy wyszukiwanie w katalogu (okno wyboru OEM / Przód / Tył), jeśli funkcja istnieje
+      if(typeof lookupRimStylingFromCatalog === 'function'){
+        lookupRimStylingFromCatalog(stylingCode);
+      } else {
+        $('#lookupRimCatalogBtn')?.click();
+      }
     }
 
     // 2. Ilość sztuk (np. "ilość 4" lub "4 sztuki")
     const qtyMatch = lower.match(/(?:ilo[śs][ćc]\s*(\d+)|(\d+)\s*szt)/i);
     if(qtyMatch && $('#quickRimQuantity')){
-      $('#quickRimQuantity').value = qtyMatch[1] || qtyMatch[2];
+      $('#quickRimQuantity').value = qtyMatch.at(1) || qtyMatch.at(2);
     }
 
     // 3. Lokalizacja (np. "regał K2 1 4")
@@ -2213,11 +2232,12 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
       if(!/ty[łl]/i.test(cur)) $('#quickRimNotes').value = cur ? `${cur} • Tył` : 'Tył';
     }
 
-    showAppToast(`Usłyszałem: "${raw}" — sprawdź pola i zapisz!`);
+    showAppToast(`Usłyszałem: "${raw}" → wpisano Styling: ${stylingCode || '—'}`);
   };
   rec.onend = () => { this.textContent = orig; this.disabled = false; };
   rec.start();
 });
+
 updateBackupInfo();
 render();
 renderRims();
