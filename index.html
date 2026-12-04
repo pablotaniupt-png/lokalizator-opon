@@ -963,13 +963,20 @@ async function lookupRimByStyling(stylingVal, prefix){
   }
   try{
     const res=await jsonp({action:'lookupByStyling',styling:q});
-    const matches=(res&&Array.isArray(res.matches))?res.matches:[];
+    const rawMatches=(res&&Array.isArray(res.matches))?res.matches:[];
+    const targetDigits=q.replace(/\D/g,'');
+    const matches=rawMatches.filter(m=>{
+      const itemDigits=String(m.styling||'').replace(/\D/g,'');
+      if(targetDigits) return itemDigits===targetDigits;
+      return String(m.styling||'').trim().toLowerCase()===q.toLowerCase();
+    });
     if(!box)return;
     if(!matches.length){
       box.style.display='none';
       box.innerHTML='';
       return;
     }
+
     box.innerHTML=`<div class="label" style="font-size:12px;font-weight:700;color:#0f5145">Wybierz wariant z katalogu (${matches.length}):</div>`+
       matches.map((m,idx)=>`
         <button type="button" class="styling-option" data-pick-idx="${idx}">
@@ -1686,8 +1693,10 @@ async function renderQuickLabelMatches(){
     const res = await jsonp({ action: 'lookupStyling', styling: raw });
     if(String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '') !== raw) return;
 
-    const catRaw = Array.isArray(res?.items) ? res.items : (Array.isArray(res?.matches) ? res.matches : []);
-    const existingOems = new Set(stockMatched.map(x => String(x.productNumber || '').trim().toUpperCase()).filter(Boolean));
+    const targetDigits = String(raw || '').replace(/\D/g, '');
+const catRaw = (Array.isArray(res?.items) ? res.items : (Array.isArray(res?.matches) ? res.matches : []))
+  .filter(m => String(m.styling || '').replace(/\D/g, '') === targetDigits);
+const existingOems = new Set(stockMatched.map(x => String(x.productNumber || '').trim().toUpperCase()).filter(Boolean));
 
     quickLabelCatalogItems = catRaw
       .filter(m => String(m.styling || '').replace(/\D/g, '') === raw)
@@ -2204,12 +2213,11 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
       stInp.dispatchEvent(new Event('input', { bubbles: true }));
       stInp.dispatchEvent(new Event('change', { bubbles: true }));
       // Uruchamiamy wyszukiwanie w katalogu (okno wyboru OEM / Przód / Tył), jeśli funkcja istnieje
-      if(typeof lookupRimStylingFromCatalog === 'function'){
-        lookupRimStylingFromCatalog(stylingCode);
-      } else {
-        $('#lookupRimCatalogBtn')?.click();
+            if(typeof lookupRimByStyling === 'function'){
+        lookupRimByStyling(stylingCode, 'quickRim');
       }
     }
+
 
     // 2. Ilość sztuk (np. "ilość 4" lub "4 sztuki")
     const qtyMatch = lower.match(/(?:ilo[śs][ćc]\s*(\d+)|(\d+)\s*szt)/i);
