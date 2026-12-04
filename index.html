@@ -127,7 +127,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
 <div><h2 style="margin:0 0 4px">Dodaj oponę</h2><div class="label">Wpisz dane opony i przypisz jej miejsce w magazynie.</div></div>
 </div>
-<form id="quickTireForm" style="margin-top:16px">
+<button type="button" class="btn" id="voiceFillTireBtn" style="background:#176b5b;color:#fff;font-weight:700">🎤 Dyktuj oponę</button>
+  <form id="quickTireForm" style="margin-top:16px">
 <div class="form-grid">
 <div class="field full">
 <label>1. Marka (i opcjonalnie model)</label>
@@ -190,6 +191,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <input id="quickRimCompleteId" placeholder="np. K12 lub PARA5" style="flex:1;min-width:160px">
 <button class="btn" type="button" id="newRimCompleteId" title="Wstaw następny wolny numer kompletu">+ Komplet (K1)</button>
 <button class="btn" type="button" id="newRimParaId" title="Wstaw następny wolny numer pary">+ Para (PARA1)</button>
+  <button type="button" class="btn" id="voiceFillRimBtn" style="background:#176b5b;color:#fff;font-weight:700">🎤 Dyktuj felgę</button>
+
 </div>
 <div id="rimNextIdInfo" class="label" style="margin-top:4px;font-size:12px">Ostatnie w bazie: brak</div>
 <div id="rimSetMatchSuggestion" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;background:#eef7f4;border:1.5px solid #176b5b;font-size:13px"></div>
@@ -2064,6 +2067,156 @@ $('#voiceTireSearchBtn')?.addEventListener('click', function(){
 
 $('#voiceRimSearchBtn')?.addEventListener('click', function(){
   startVoiceSearch($('#dashRimSmartInput'), this, () => runDashboardRimSmartSearch());
+});
+  function parseSpokenLocation(text){
+  // Szuka wzorca typu "regał A1 2 3" lub "lokalizacja K2/1/4" -> "A1/2/3"
+  const m = text.match(/(?:rega[łl]|lokalizacja|miejsce|p[óo][łl]ka)\s+([a-z0-9]+)[\s\/\-]+(\d+)[\s\/\-]+(\d+)/i);
+  if(m) return `${m[1].toUpperCase()}/${m[2]}/${m[3]}`;
+  const m2 = text.match(/\b([a-z]\d+)[\s\/\-]+(\d+)[\s\/\-]+(\d+)\b/i);
+  if(m2) return `${m2[1].toUpperCase()}/${m2[2]}/${m2[3]}`;
+  return '';
+}
+
+function parseSpokenTireSentence(raw){
+  let s = String(raw || '').toLowerCase().trim();
+  // Zamiana "6 i pół" / "6 przecinek 5" -> "6,5"
+  s = s.replace(/(\d+)\s+i\s+p[óo][łl]/g, '$1,5').replace(/(\d+)\s+(?:przecinek|kropka)\s+(\d+)/g, '$1,$2');
+
+  // 1. Lokalizacja (np. "regał A1 2 3")
+  const loc = parseSpokenLocation(s);
+
+  // 2. Marka (pierwsze znane słowo marki z listy przycisków)
+  const brands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Debica','Dębica'];
+  let foundBrand = '';
+  for(const b of brands){
+    if(new RegExp(`\\b${b.toLowerCase()}\\b`, 'i').test(s)){
+      foundBrand = b;
+      break;
+    }
+  }
+
+  // 3. Rozmiar opony (np. "275 35 20" lub "275/35 R20" -> "2753520")
+  let sizeCode = '';
+  const sizeMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[4-9]|2[0-3])\b/i);
+  if(sizeMatch){
+    sizeCode = `${sizeMatch[1]}${sizeMatch[2]}${sizeMatch[3]}`;
+  }
+
+  // 4. Indeks nośności (np. "indeks 102" lub liczba 75..125 po rozmiarze)
+  let loadIdx = '';
+  const loadMatch = s.match(/(?:indeks|no[śs]no[śs][ćc])\s*(\d{2,3})\b/i);
+  if(loadMatch) loadIdx = loadMatch[1];
+
+  // 5. Indeks prędkości (H, V, W, Y)
+  let speedIdx = '';
+  const speedMatch = s.match(/(?:indeks\s*\d{2,3}\s*|pr[ęe]dko[śs][ćc]\s*|\b)([hvwy])\b/i);
+  if(speedMatch) speedIdx = speedMatch[1].toUpperCase();
+
+  // 6. Homologacja (*, RSC, MO, MOE, MO1)
+  const homs = [];
+  if(/gwiazdk|\*/i.test(s)) homs.push('*');
+  if(/\b(rsc|run\s*flat)\b/i.test(s)) homs.push('RSC');
+  if(/\bmoe\b/i.test(s)) homs.push('MOE');
+  else if(/\bmo1\b/i.test(s)) homs.push('MO1');
+  else if(/\bmo\b/i.test(s)) homs.push('MO');
+
+  // 7. Rok DOT (np. "rok 2022" lub "dot 22" -> "22")
+  let dotYear = '';
+  const dotMatch = s.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i);
+  if(dotMatch) dotYear = dotMatch[1];
+
+  // 8. Bieżnik (np. "bieżnik 6,5" -> "6,5")
+  let tread = '';
+  const treadMatch = s.match(/(?:bie[żz]nik|wysoko[śs][ćc])\s*(\d+(?:[.,]\d)?)\b/i);
+  if(treadMatch) tread = treadMatch[1].replace('.', ',');
+
+  const compactSpec = [sizeCode, loadIdx, dotYear, tread].filter(Boolean).join(' ');
+  return { foundBrand, compactSpec, speedIdx, homs, loc };
+}
+
+$('#voiceFillTireBtn')?.addEventListener('click', function(){
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRec){ showAppToast('Przeglądarka nie obsługuje mikrofonu.', 'error'); return; }
+  const rec = new SpeechRec();
+  rec.lang = 'pl-PL';
+  const orig = this.textContent;
+  this.textContent = '🔴 Mów teraz...';
+  this.disabled = true;
+
+  rec.onresult = (e) => {
+    const raw = e.results[0][0].transcript || '';
+    const parsed = parseSpokenTireSentence(raw);
+
+    if(parsed.foundBrand && $('#quickBrand')) $('#quickBrand').value = parsed.foundBrand;
+    if(parsed.compactSpec && $('#quickSize')){
+      $('#quickSize').value = parsed.compactSpec;
+      $('#quickSize').dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if(parsed.speedIdx){
+      document.querySelectorAll('[data-speed-idx]').forEach(btn => {
+        if(btn.dataset.speedIdx === parsed.speedIdx && !btn.classList.contains('primary')) btn.click();
+      });
+    }
+    parsed.homs.forEach(h => {
+      document.querySelectorAll('[data-homologation]').forEach(btn => {
+        if(btn.dataset.homologation === h && !btn.classList.contains('primary')) btn.click();
+      });
+    });
+    if(parsed.loc){
+      const locInp = $('#quickTireLocation') || $('#tireLocation');
+      if(locInp) locInp.value = parsed.loc;
+    }
+    showAppToast(`Usłyszałem: "${raw}" — sprawdź pola i zapisz!`);
+  };
+  rec.onend = () => { this.textContent = orig; this.disabled = false; };
+  rec.start();
+});
+
+$('#voiceFillRimBtn')?.addEventListener('click', function(){
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRec){ showAppToast('Przeglądarka nie obsługuje mikrofonu.', 'error'); return; }
+  const rec = new SpeechRec();
+  rec.lang = 'pl-PL';
+  const orig = this.textContent;
+  this.textContent = '🔴 Mów teraz...';
+  this.disabled = true;
+
+  rec.onresult = (e) => {
+    const raw = e.results[0][0].transcript || '';
+    const lower = raw.toLowerCase();
+
+    // 1. Styling (np. "styling 87" lub "wzór 666")
+    const stMatch = lower.match(/(?:styling|wz[óo]r|st)\s*(\d+[a-z]?)/i);
+    if(stMatch && $('#quickRimStyling')){
+      $('#quickRimStyling').value = stMatch[1].toUpperCase();
+      $('#quickRimStyling').dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // 2. Ilość sztuk (np. "ilość 4" lub "4 sztuki")
+    const qtyMatch = lower.match(/(?:ilo[śs][ćc]\s*(\d+)|(\d+)\s*szt)/i);
+    if(qtyMatch && $('#quickRimQuantity')){
+      $('#quickRimQuantity').value = qtyMatch[1] || qtyMatch[2];
+    }
+
+    // 3. Lokalizacja (np. "regał K2 1 4")
+    const loc = parseSpokenLocation(lower);
+    if(loc && $('#quickRimLocation')){
+      $('#quickRimLocation').value = loc;
+    }
+
+    // 4. Oś (przód / tył)
+    if(/\bprz[óo]d\b/i.test(lower) && $('#quickRimNotes')){
+      const cur = $('#quickRimNotes').value.trim();
+      if(!/prz[óo]d/i.test(cur)) $('#quickRimNotes').value = cur ? `${cur} • Przód` : 'Przód';
+    } else if(/\bty[łl]\b/i.test(lower) && $('#quickRimNotes')){
+      const cur = $('#quickRimNotes').value.trim();
+      if(!/ty[łl]/i.test(cur)) $('#quickRimNotes').value = cur ? `${cur} • Tył` : 'Tył';
+    }
+
+    showAppToast(`Usłyszałem: "${raw}" — sprawdź pola i zapisz!`);
+  };
+  rec.onend = () => { this.textContent = orig; this.disabled = false; };
+  rec.start();
 });
 updateBackupInfo();
 render();
