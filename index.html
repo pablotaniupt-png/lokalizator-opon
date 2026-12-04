@@ -2162,19 +2162,40 @@ function parseSpokenTireSentence(raw){
   return { foundBrand, compactSpec, speedIdx, homs, loc };
 }
 
+let tireVoiceRec = null;
+
 $('#voiceFillTireBtn')?.addEventListener('click', function(){
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SpeechRec){ showAppToast('Przeglądarka nie obsługuje mikrofonu.', 'error'); return; }
+
+  // Ponowne kliknięcie w trakcie nagrywania zatrzymuje mikrofon
+  if(tireVoiceRec){
+    tireVoiceRec.stop();
+    return;
+  }
+
   const rec = new SpeechRec();
+  tireVoiceRec = rec;
   rec.lang = 'pl-PL';
-  const orig = this.textContent;
-  this.textContent = '🔴 Mów teraz...';
-  this.disabled = true;
+  rec.continuous = true;     // Nie wyłącza się przy pauzach w mówieniu
+  rec.interimResults = false;
+
+  const origText = this.textContent;
+  this.textContent = '⏹ Stop (mówisz...)';
+  this.style.background = '#b42318';
+
+  let fullTranscript = '';
 
   rec.onresult = (e) => {
-    const raw = e.results[0][0].transcript || '';
-    const parsed = parseSpokenTireSentence(raw);
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      if(e.results[i].isFinal){
+        fullTranscript += ' ' + e.results[i][0].transcript;
+      }
+    }
+    const cleaned = fullTranscript.trim();
+    if(!cleaned) return;
 
+    const parsed = parseSpokenTireSentence(cleaned);
     if(parsed.foundBrand && $('#quickBrand')) $('#quickBrand').value = parsed.foundBrand;
     if(parsed.compactSpec && $('#quickSize')){
       $('#quickSize').value = parsed.compactSpec;
@@ -2194,11 +2215,26 @@ $('#voiceFillTireBtn')?.addEventListener('click', function(){
       const locInp = $('#quickTireLocation') || $('#tireLocation');
       if(locInp) locInp.value = parsed.loc;
     }
-    showAppToast(`Usłyszałem: "${raw}" — sprawdź pola i zapisz!`);
   };
-  rec.onend = () => { this.textContent = orig; this.disabled = false; };
+
+  rec.onerror = (event) => {
+    if(event.error !== 'aborted' && event.error !== 'no-speech'){
+      showAppToast(`Błąd mikrofonu (${event.error})`, 'error');
+    }
+  };
+
+  rec.onend = () => {
+    tireVoiceRec = null;
+    this.textContent = origText;
+    this.style.background = '#176b5b';
+    if(fullTranscript.trim()){
+      showAppToast(`Zakończono: "${fullTranscript.trim()}" — sprawdź pola i zapisz!`);
+    }
+  };
+
   rec.start();
 });
+
 
 $('#voiceFillRimBtn')?.addEventListener('click', function(){
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
