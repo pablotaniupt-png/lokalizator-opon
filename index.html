@@ -680,20 +680,20 @@ function showView(name){$$('.nav button').forEach(b=>b.classList.toggle('active'
 function render(){
   const locs=locations();
   const selectedLocation=$('#filterLocation').value;
-  const selectedStatus=($('#filterStatus')?.value || '')
+  const selectedStatus=($('#')?.value || '')
 
   $('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
-  if([...$('#filterStatus').options].some(o=>o.value===selectedStatus))$('#filterStatus').value=selectedStatus;
-  const q=$('#search').value.trim().toLowerCase(),fl=$('#filterLocation').value,fs=$('#filterStatus').value;
+  const q=$('#search').value.trim().toLowerCase(),fl=$('#filterLocation').value;
   const rows=tires.filter(t=>{
     const text=[t.serial,t.brand,t.size,t.location,t.notes].join(' ').toLowerCase();
-    return(!q||text.includes(q))&&(!fl||t.location===fl)&&(!fs||t.status===fs);
+    return(!q||text.includes(q))&&(!fl||t.location===fl);
   });
   $('#tireRows').innerHTML=rows.length?rows.map(t=>`<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${esc(t.location)}</td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`).join(''):'<tr><td colspan="5" class="empty">Brak zapisanych opon.</td></tr>';
   const dl=$('#locationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
 }
+
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
 
 function normalizeStyleKey(st){
