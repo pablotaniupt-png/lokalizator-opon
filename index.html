@@ -801,7 +801,46 @@ function renderRims(){
   filterEl.innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selected))filterEl.value=selected;
 
-if(setFilterEl){
+  if(setFilterEl){
+    const sets=rimSetIds(),selectedSet=setFilterEl.value;
+    setFilterEl.innerHTML=`
+      <option value="">Wszystkie zestawy / wpisy</option>
+      <option value="__CAN_COMPLETE__">★ Do skompletowania (4 szt.)</option>
+      <option value="__SETS__">Tylko komplety (K...)</option>
+      <option value="__PAIRS__">Tylko pary (PARA...)</option>
+      <option value="__LOOSE__">Luźne sztuki (bez ID)</option>
+    ` + sets.map(s=>`<option value="${esc(s)}">Zestaw: ${esc(s)}</option>`).join('');
+    if(['','__CAN_COMPLETE__','__SETS__','__PAIRS__','__LOOSE__',...sets].includes(selectedSet))setFilterEl.value=selectedSet;
+  }
+
+  if(sizeFilterEl){
+    const sizes=rimSizesList(),selectedSize=sizeFilterEl.value;
+    sizeFilterEl.innerHTML='<option value="">Wszystkie rozmiary</option>'+sizes.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if(sizes.includes(selectedSize))sizeFilterEl.value=selectedSize;
+  }
+
+  const rawQ=searchEl.value.trim().toLowerCase(),loc=filterEl.value,setVal=setFilterEl?setFilterEl.value:'',sizeVal=sizeFilterEl?sizeFilterEl.value:'',sortVal=sortEl?sortEl.value:'';
+
+  let filtered=rims.filter(r=>{
+    if(loc && r.location!==loc) return false;
+    if(sizeVal && String(r.size||'').trim()!==sizeVal) return false;
+
+    const cid=String(r.completeId||'').trim().toUpperCase();
+    const qty=Number(r.quantity)||0;
+
+    if(setVal==='__CAN_COMPLETE__'){
+      if(!looseMixMap.has(r.id)) return false;
+    } else if(setVal==='__SETS__'){
+      const isSetId = /^K\s*\d+$/i.test(cid) || /^KOMPLET/i.test(cid);
+      if(!isSetId && qty<4) return false;
+    } else if(setVal==='__PAIRS__'){
+      const isPairId = /^PARA/i.test(cid) || /^P\s*\d+$/i.test(cid);
+      if(!isPairId) return false;
+    } else if(setVal==='__LOOSE__'){
+      if(cid) return false;
+    } else if(setVal){
+      if(cid!==setVal) return false;
+    }
 
     if(!rawQ) return true;
 
@@ -847,6 +886,7 @@ if(setFilterEl){
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
   updateNextRimIdHints();
 }
+
 function openRim(id){
   const r=rims.find(x=>x.id===id);if(!r)return;
   $('#editRimId').value=r.id;
