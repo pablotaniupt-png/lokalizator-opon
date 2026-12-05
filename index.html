@@ -1400,6 +1400,39 @@ $('#quickTireForm').addEventListener('submit',async function(e){
   const parsed=parseQuickTireSpec($('#quickSize').value);
   const brand=$('#quickBrand').value.trim();
   if(!brand&&!parsed.size){showAppToast('Wybierz markę lub wpisz rozmiar opony.','error');return;}
+    const speedChosen = document.querySelector('[data-speed-idx].primary')?.dataset.speedIdx || '';
+  const homsChosen = [...document.querySelectorAll('[data-homologation].primary')].map(b => b.dataset.homologation).join(' ');
+  const candidateObj = {
+    brand,
+    size: `${parsed.size || ''} ${parsed.loadIndex || ''}${speedChosen} ${homsChosen}`.trim(),
+    notes: `${parsed.dot ? 'DOT: ' + parsed.dot : ''} ${parsed.tread ? 'Bieżnik: ' + parsed.tread + ' mm' : ''} ${$('#quickNotes')?.value || ''}`.trim()
+  };
+
+  const pairMatch = findMatchingTireForPair(candidateObj);
+  if(pairMatch){
+    const takePair = await showConfirmDialog(
+      `🎯 Znaleziono oponę do pary na półce ${pairMatch.location}!\n` +
+      `${pairMatch.brand} ${pairMatch.size} (${pairMatch.notes || 'brak uwag'}, nr: ${pairMatch.serial})\n\n` +
+      `Czy skompletować parę i USUNĄĆ tamtą oponę z regału ${pairMatch.location}?`
+    );
+    if(takePair){
+      await jsonp({ action: 'deleteTire', id: pairMatch.id });
+      await syncFromCloud({ allowMigration: false });
+      showAppToast(`Skompletowano parę! Zdjęto oponę z półki ${pairMatch.location}.`);
+      $('#quickBrand').value = '';
+      $('#quickSize').value = '';
+      $('#quickNotes').value = '';
+      document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b => b.classList.remove('primary'));
+      updateTirePreview();
+      return;
+    }
+  }
+
+  const locField = $('#quickTireLocation') || $('#tireLocation');
+  if(locField && !locField.value.trim()){
+    locField.value = autoAssignTireShelf(parsed.size);
+  }
+
 
   const autoSerial='OP-'+Date.now().toString().slice(-6)+Math.floor(10+Math.random()*89);
   const manualNotes=$('#quickNotes').value.trim();
@@ -2323,6 +2356,117 @@ document.querySelectorAll('[data-speed-idx]').forEach(btn => {
     if(typeof updateTirePreview === 'function') updateTirePreview();
   });
 });
+function extractTireDetailsForPair(tireObj){
+  const text = `${tireObj.size || ''} ${tireObj.notes || ''}`;
+  const sizeMatch = text.match(/\b(\d{3}\/\d{2}\s*R\d{2})\b/i);
+  const baseSize = sizeMatch ? sizeMatch.at(1).replace(/\s+/g, ' ').toUpperCase() : '';
+
+  const idxMatch = text.match(/\b(\d{2,3})\s*([RSTUHVWY])\b/i);
+  const loadIdx = idxMatch ? idxMatch.at(1) : '';
+  const speedIdx = idxMatch ? idxMatch.at(2).toUpperCase() : '';
+
+  const homs = [];
+  if(/\*/.test(text)) homs.push('*');
+  if(/\bRSC\b/i.test(text)) homs.push('RSC');
+  if(/\bMOE\b/i.test(text)) homs.push('MOE');
+  if(/\bMO1\b/i.test(text)) homs.push('MO1');
+  if(/\bMO\b/i.test(text)) homs.push('MO');
+  const homologationKey = homs.sort().join('+');
+
+  let dotYear = null;
+  const dotMatch = text.match(/(?:dot[:\s]*)(?:20)?(\d{2})\b/i) || text.match(/\b(20\d{2})\b/);
+  if(dotMatch){
+    const rawY = Number(dotMatch.at(1));
+    dotYear = rawY < 100 ? 2000 + rawY : rawY;
+  }
+
+  let treadMm = null;
+  const treadMatch = text.match(/(\d+(?:[.,]\d)?)\s*mm\b/i);
+  if(treadMatch){
+    treadMm = parseFloat(treadMatch.at(1).replace(',', '.'));
+  }
+
+  return {
+    brandModel: String(tireObj.brand || '').trim().toLowerCase().replace(/\s+/g, ' '),
+    baseSize,
+    loadIdx,
+    speedIdx,
+    homologationKey,
+    dotYear,
+    treadMm
+  };
+}
+
+function findMatchingTireForPair(newTireCandidate){
+  const cand = extractTireDetailsForPair(newTireCandidate);
+  if(!cand.baseSize || !cand.brandModel) return null;
+
+  return (tires || []).find(existing => {
+    if(existing.status && existing.status !== 'Na magazynie') return false;
+    const ex = extractTireDetailsForPair(existing);
+
+    // 1. Ten sam rozmiar
+    if(ex.baseSize !== cand.baseSize) return false;
+
+    // 2. Ta sama marka i model
+    if(ex.brandModel !== cand.brandModel) return false;
+
+    // 3. Ten sam indeks nośności i indeks prędkości
+    if(cand.loadIdx && ex.loadIdx && cand.loadIdx !== ex.loadIdx) return false;
+    if(cand.speedIdx && ex.speedIdx && cand.speedIdx !== ex.speedIdx) return false;
+
+    // 4. Ta sama homologacja (*, RSC, MO, MOE, MO1 lub brak)
+    if(ex.homologationKey !== cand.homologationKey) return false;
+
+    // 5. DOT maksymalnie +-3 lata różnicy (w obie strony)
+    if(cand.dotYear !== null && ex.dotYear !== null){
+      if(Math.abs(cand.dotYear - ex.dotYear) > 3) return false;
+    }
+
+    // 6. Bieżnik w tolerancji +-0,5 mm
+    if(cand.treadMm !== null && ex.treadMm !== null){
+      if(Math.abs(cand.treadMm - ex.treadMm) > 0.501) return false;
+    }
+
+    return true;
+  }) || null;
+}
+
+function autoAssignTireShelf(targetSize){
+  const shelves = [
+    '1/1','1/2','1/3','2/1','2/2','2/3',
+    '3/1','3/2','3/3','4/1','4/2','4/3',
+    '5/1','5/2','5/3'
+  ];
+  const maxPerShelf = 9;
+  const diaMatch = String(targetSize || '').match(/R(\d{2})\b/i);
+  const targetDia = diaMatch ? diaMatch[1] : '';
+
+  const stats = new Map();
+  shelves.forEach(sh => stats.set(sh, { total: 0, sameSize: 0, sameDia: 0 }));
+
+  (tires || []).forEach(t => {
+    if(t.status && t.status !== 'Na magazynie') return;
+    const loc = String(t.location || '').trim();
+    if(!loc) return;
+    if(!stats.has(loc)) stats.set(loc, { total: 0, sameSize: 0, sameDia: 0 });
+    const s = stats.get(loc);
+    s.total += 1;
+    if(targetSize && String(t.size || '').includes(targetSize)) s.sameSize += 1;
+    if(targetDia && new RegExp(`R${targetDia}\\b`, 'i').test(String(t.size || ''))) s.sameDia += 1;
+  });
+
+  const sameSize = [...stats.entries()].filter(([, s]) => s.sameSize > 0 && s.total < maxPerShelf).sort((a, b) => a[1].total - b[1].total)[0];
+  if(sameSize) return sameSize[0];
+
+  if(targetDia){
+    const sameDia = [...stats.entries()].filter(([, s]) => s.sameDia > 0 && s.total < maxPerShelf).sort((a, b) => a[1].total - b[1].total)[0];
+    if(sameDia) return sameDia[0];
+  }
+
+  const free = [...stats.entries()].filter(([, s]) => s.total < maxPerShelf).sort((a, b) => a[1].total - b[1].total || a[0].localeCompare(b[0], 'pl', { numeric: true }))[0];
+  return free ? free[0] : '1/1';
+}
 
 updateBackupInfo();
 render();
