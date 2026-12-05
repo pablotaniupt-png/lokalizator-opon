@@ -2105,16 +2105,28 @@ $('#voiceRimSearchBtn')?.addEventListener('click', function(){
   return '';
 }
 
+function convertWordsToNumbersInSentence(text){
+  const map = {
+    'zero':'0','jeden':'1','dwa':'2','dwie':'2','trzy':'3','cztery':'4','pięć':'5','sześć':'6','siedem':'7','osiem':'8','dziewięć':'9',
+    'dziesięć':'10','jedenaście':'11','dwanaście':'12','trzynaście':'13','czternaście':'14','piętnaście':'15','szesnaście':'16','siedemnaście':'17','osiemnaście':'18','dziewiętnaście':'19',
+    'dwadzieścia':'20','trzydzieści':'30','czterdzieści':'40','pięćdziesiąt':'50','sześćdziesiąt':'60','siedemdziesiąt':'70','osiemdziesiąt':'80','dziewięćdziesiąt':'90',
+    'sto':'100','dwieście':'200','trzysta':'300'
+  };
+  return text.replace(/\b(sto|dwieście|trzysta|dwadzieścia|trzydzieści|czterdzieści|pięćdziesiąt|sześćdziesiąt|siedemdziesiąt|osiemdziesiąt|dziewięćdziesiąt|dziesięć|jedenaście|dwanaście|trzynaście|czternaście|piętnaście|szesnaście|siedemnaście|osiemnaście|dziewiętnaście|zero|jeden|dwa|dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć)(?:\s+(dwadzieścia|trzydzieści|czterdzieści|pięćdziesiąt|sześćdziesiąt|siedemdziesiąt|osiemdziesiąt|dziewięćdziesiąt|jeden|dwa|dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć))*\b/gi, (match) => {
+    const parts = match.toLowerCase().split(/\s+/);
+    const sum = parts.reduce((acc, w) => acc + (Number(map[w]) || 0), 0);
+    return sum ? String(sum) : match;
+  });
+}
+
 function parseSpokenTireSentence(raw){
   let s = String(raw || '').toLowerCase().trim();
-  // Zamiana "6 i pół" / "6 przecinek 5" -> "6,5"
   s = s.replace(/(\d+)\s+i\s+p[óo][łl]/g, '$1,5').replace(/(\d+)\s+(?:przecinek|kropka)\s+(\d+)/g, '$1,$2');
+  s = convertWordsToNumbersInSentence(s);
 
-  // 1. Lokalizacja (np. "regał A1 2 3")
   const loc = parseSpokenLocation(s);
 
-  // 2. Marka (pierwsze znane słowo marki z listy przycisków)
-  const brands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Debica','Dębica'];
+  const brands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Dębica','Debica'];
   let foundBrand = '';
   for(const b of brands){
     if(new RegExp(`\\b${b.toLowerCase()}\\b`, 'i').test(s)){
@@ -2123,24 +2135,20 @@ function parseSpokenTireSentence(raw){
     }
   }
 
-  // 3. Rozmiar opony (np. "275 35 20" lub "275/35 R20" -> "2753520")
   let sizeCode = '';
-  const sizeMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[4-9]|2[0-3])\b/i);
+  const sizeMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[4-9]|2[0-3])\b/i);
   if(sizeMatch){
-    sizeCode = `${sizeMatch[1]}${sizeMatch[2]}${sizeMatch[3]}`;
+    sizeCode = `${sizeMatch.at(1)}${sizeMatch.at(2)}${sizeMatch.at(3)}`;
   }
 
-  // 4. Indeks nośności (np. "indeks 102" lub liczba 75..125 po rozmiarze)
   let loadIdx = '';
-  const loadMatch = s.match(/(?:indeks|no[śs]no[śs][ćc])\s*(\d{2,3})\b/i);
-  if(loadMatch) loadIdx = loadMatch[1];
+  const loadMatch = s.match(/(?:indeks|no[śs]no[śs][ćc])\s*(\d{2,3})\b/i) || (sizeMatch ? s.slice(sizeMatch.index + sizeMatch.at(0).length).match(/^\s*(\d{2,3})\b/) : null);
+  if(loadMatch) loadIdx = loadMatch.at(1);
 
-  // 5. Indeks prędkości (H, V, W, Y)
   let speedIdx = '';
-  const speedMatch = s.match(/(?:indeks\s*\d{2,3}\s*|pr[ęe]dko[śs][ćc]\s*|\b)([hvwy])\b/i);
-  if(speedMatch) speedIdx = speedMatch[1].toUpperCase();
+  const speedMatch = s.match(/(?:indeks\s*\d{2,3}|pr[ęe]dko[śs][ćc]|\b\d{2,3})\s*([hvwy])\b/i);
+  if(speedMatch) speedIdx = speedMatch.at(1).toUpperCase();
 
-  // 6. Homologacja (*, RSC, MO, MOE, MO1)
   const homs = [];
   if(/gwiazdk|\*/i.test(s)) homs.push('*');
   if(/\b(rsc|run\s*flat)\b/i.test(s)) homs.push('RSC');
@@ -2148,15 +2156,13 @@ function parseSpokenTireSentence(raw){
   else if(/\bmo1\b/i.test(s)) homs.push('MO1');
   else if(/\bmo\b/i.test(s)) homs.push('MO');
 
-  // 7. Rok DOT (np. "rok 2022" lub "dot 22" -> "22")
   let dotYear = '';
   const dotMatch = s.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i);
-  if(dotMatch) dotYear = dotMatch[1];
+  if(dotMatch) dotYear = dotMatch.at(1);
 
-  // 8. Bieżnik (np. "bieżnik 6,5" -> "6,5")
   let tread = '';
   const treadMatch = s.match(/(?:bie[żz]nik|wysoko[śs][ćc])\s*(\d+(?:[.,]\d)?)\b/i);
-  if(treadMatch) tread = treadMatch[1].replace('.', ',');
+  if(treadMatch) tread = treadMatch.at(1).replace('.', ',');
 
   const compactSpec = [sizeCode, loadIdx, dotYear, tread].filter(Boolean).join(' ');
   return { foundBrand, compactSpec, speedIdx, homs, loc };
