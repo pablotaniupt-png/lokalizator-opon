@@ -2306,6 +2306,14 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
   rec.onend = () => { this.textContent = orig; this.disabled = false; };
   rec.start();
 });
+document.querySelectorAll('[data-speed-idx]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const wasActive = btn.classList.contains('primary');
+    document.querySelectorAll('[data-speed-idx]').forEach(b => b.classList.remove('primary'));
+    if(!wasActive) btn.classList.add('primary');
+    if(typeof updateTirePreview === 'function') updateTirePreview();
+  });
+});
 
 updateBackupInfo();
 render();
