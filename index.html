@@ -1425,14 +1425,7 @@ function parseQuickTireSpec(raw){
       s=selectedSpeedIdx;
     }
   }
-  if(selectedHomologations.length){
-    s=(s?s+' ':'')+selectedHomologations.join(' ');
-  }
-
-  const autoNote=[dotStr,treadStr].filter(Boolean).join(' • ');
-  return {size:s.trim(),autoNote};
-}
-
+  
 function updateTirePreview(){
   const parsed=parseQuickTireSpec($('#quickSize')?.value||'');
   const prev=$('#quickTirePreview');
