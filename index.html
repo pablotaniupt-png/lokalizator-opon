@@ -148,10 +148,14 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <input id="quickSize" inputmode="decimal" placeholder="np. 2753520 102 20 6,3">
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
 <span class="label" style="font-size:12px">Prędkość:</span>
-<button type="button" class="btn" style="padding:10px 18px;font-size:15px;min-width:54px" data-speed-idx="H">H</button>
-<button type="button" class="btn" style="padding:10px 18px;font-size:15px;min-width:54px" data-speed-idx="V">V</button>
-<button type="button" class="btn" style="padding:10px 18px;font-size:15px;min-width:54px" data-speed-idx="W">W</button>
-<button type="button" class="btn" style="padding:10px 18px;font-size:15px;min-width:54px" data-speed-idx="Y">Y</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="R">R</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="S">S</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="T">T</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="U">U</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="H">H</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="V">V</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="W">W</button>
+<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="Y">Y</button>
 </div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
 <span class="label" style="font-size:12px">Homologacja:</span>
@@ -2146,7 +2150,7 @@ function parseSpokenTireSentence(raw){
   if(loadMatch) loadIdx = loadMatch.at(1);
 
   let speedIdx = '';
-  const speedMatch = s.match(/(?:indeks\s*\d{2,3}|pr[ęe]dko[śs][ćc]|\b\d{2,3})\s*([hvwy])\b/i);
+    const speedMatch = s.match(/(?:indeks\s*\d{2,3}|pr[ęe]dko[śs][ćc]|\b\d{2,3})\s*([rstuhvwy])\b/i);
   if(speedMatch) speedIdx = speedMatch.at(1).toUpperCase();
 
   const homs = [];
