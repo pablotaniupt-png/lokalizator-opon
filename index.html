@@ -1339,20 +1339,71 @@ let selectedHomologations=[];
 
 function parseQuickTireSpec(raw){
   let s=String(raw||'').trim();
-  if(!s&&!selectedSpeedIdx&&!selectedHomologations.length)return {size:'',autoNote:''};
+  if(!s&&!selectedSpeedIdx&&!selectedHomologations.length)return {size:'',autoNote:'',loadIndex:'',dot:'',tread:''};
 
-  let treadStr='';
+  // Jeśli wpisano wszystkie cyfry ciurkiem bez spacji (np. "2253520102206,2" lub "2753520102206.3")
+  const compactContinuous = s.replace(/\s+/g, '');
+  const gluedMatch = compactContinuous.match(/^(\d{3})(\d{2})(\d{2})(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
+  if(gluedMatch){
+    s = `${gluedMatch[1]}${gluedMatch[2]}${gluedMatch[3]} ${gluedMatch[4]} ${gluedMatch[5]} ${gluedMatch[6]}`;
+  } else {
+    // Rozdzielamy także jeśli bieżnik jest przyklejony na końcu po spacji lub bez (np. "2253520 102 206,2")
+    s = s.replace(/(\d{2})(\d{1,2}[,\.]\d)$/, '$1 $2');
+  }
+
+  let treadStr='', treadVal='';
   s=s.replace(/(?:^|\s)(\d{1,2}[,\.]\d)\s*(?:mm)?(?=\s|$)/i, (_,val)=>{
     const num=parseFloat(val.replace(',','.'));
     if(!isNaN(num)&&num>0&&num<25){
       const min=Math.max(0,num-0.5).toFixed(1).replace('.',',');
       const max=(num+0.5).toFixed(1).replace('.',',');
       const mid=num.toFixed(1).replace('.',',');
+      treadVal=mid;
       treadStr='Bieżnik: '+mid+' mm ('+min+'–'+max+' mm)';
       return ' ';
     }
     return ' '+val+' ';
   });
+
+  // Rozmiar (np. "2253520" -> "225/35 R20" lub "225/35 R20")
+  let baseSize='';
+  s=s.replace(/(?:^|\s)(\d{3})[\s\/\-]?(\d{2})[\s\/\-rR]?(\d{2})(?=\s|$)/, (_,w,p,r)=>{
+    baseSize=`${w}/${p} R${r}`;
+    return ' ';
+  });
+
+  // Indeks nośności (2-3 cyfry, np. 102 lub 98)
+  let loadIndex='';
+  s=s.replace(/(?:^|\s)(\d{2,3})(?=\s|$)/, (_,li)=>{
+    const n=Number(li);
+    if(n>=60 && n<=150){
+      loadIndex=li;
+      return ' ';
+    }
+    return ' '+li+' ';
+  });
+
+  // Rok DOT (2 cyfry np. 20 lub 4 cyfry np. 2020)
+  let dotStr='', dotVal='';
+  s=s.replace(/(?:^|\s)(?:20)?(\d{2})(?=\s|$)/, (_,yr)=>{
+    const y=Number(yr);
+    if(y>=10 && y<=35){
+      dotVal='20'+yr;
+      dotStr='DOT: 20'+yr;
+      return ' ';
+    }
+    return ' '+yr+' ';
+  });
+
+  const speedPart = selectedSpeedIdx ? selectedSpeedIdx : '';
+  const idxCombined = (loadIndex || speedPart) ? `${loadIndex}${speedPart}` : '';
+  const homPart = selectedHomologations.length ? selectedHomologations.join(' ') : '';
+  const finalSize = [baseSize, idxCombined, homPart].filter(Boolean).join(' ');
+  const autoNote = [dotStr, treadStr].filter(Boolean).join(' • ');
+
+  return { size: finalSize, autoNote, loadIndex, dot: dotVal, tread: treadVal };
+}
+
 
   s=s.replace(/^(\d{3})(\d{2})(\d{2})(?=\s|$|[A-Za-z*])/, '$1/$2 R$3');
   s=s.replace(/^(\d{3})[\/\-](\d{2})[\/\-]?R?(\d{2})/i, '$1/$2 R$3');
