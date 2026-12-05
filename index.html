@@ -2265,13 +2265,18 @@ function parseSpokenTireSentence(raw){
   const loc = parseSpokenLocation(s);
 
   const brands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Dębica','Debica'];
-  let foundBrand = '';
+    let foundBrand = '';
   for(const b of brands){
-    if(new RegExp(`\\b${b.toLowerCase()}\\b`, 'i').test(s)){
-      foundBrand = b;
+    const brandRegex = new RegExp(`\\b(${b.toLowerCase()})\\b(?:\\s+([a-z0-9ąćęłńóśźż\\-\\s]+?))?(?=\\s+(?:1[4-9]\\d|2\\d{2}|3[0-5]\\d|indeks|no[śs]no[śs][ćc]|pr[ęe]dko[śs][ćc]|rok|dot|bie[żz]nik|rega[łl]|lokalizacja|gwiazdk|rsc|mo|moe|mo1|\\d{3})|$)`, 'i');
+    const mBrand = s.match(brandRegex);
+    if(mBrand){
+      const rawModel = (mBrand[2] || '').trim();
+      const titleModel = rawModel ? rawModel.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
+      foundBrand = titleModel ? `${b} ${titleModel}` : b;
       break;
     }
   }
+
 
   let sizeCode = '';
   const sizeMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[4-9]|2[0-3])\b/i);
