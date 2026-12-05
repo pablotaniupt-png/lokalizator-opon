@@ -1403,28 +1403,6 @@ function parseQuickTireSpec(raw){
 
   return { size: finalSize, autoNote, loadIndex, dot: dotVal, tread: treadVal };
 }
-
-
-  s=s.replace(/^(\d{3})(\d{2})(\d{2})(?=\s|$|[A-Za-z*])/, '$1/$2 R$3');
-  s=s.replace(/^(\d{3})[\/\-](\d{2})[\/\-]?R?(\d{2})/i, '$1/$2 R$3');
-
-  let dotStr='';
-  s=s.replace(/(?:^|\s)(20\d{2}|\d{2})\s*$/, (_,yr)=>{
-    const fullYear=yr.length===2?'20'+yr:yr;
-    dotStr='DOT '+fullYear;
-    return '';
-  });
-
-  s=s.replace(/\s+/g,' ').trim();
-  if(selectedSpeedIdx){
-    if(/\b\d{2,3}$/.test(s)){
-      s=s+selectedSpeedIdx;
-    }else if(s){
-      s=s+' '+selectedSpeedIdx;
-    }else{
-      s=selectedSpeedIdx;
-    }
-  }
   
 function updateTirePreview(){
   const parsed=parseQuickTireSpec($('#quickSize')?.value||'');
