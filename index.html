@@ -680,7 +680,7 @@ function showView(name){$$('.nav button').forEach(b=>b.classList.toggle('active'
 function render(){
   const locs=locations();
   const selectedLocation=$('#filterLocation').value;
-  const selectedStatus=($('#')?.value || '')
+
 
   $('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
