@@ -1355,11 +1355,13 @@ function parseQuickTireSpec(raw){
 
   if(!s && !currentSpeed && !currentHoms.length) return {size:'',autoNote:'',loadIndex:'',dot:'',tread:''};
 
-    const compactContinuous = s.replace(/\s+/g, '');
+     const compactContinuous = s.replace(/\s+/g, '');
   const gluedMatch = compactContinuous.match(/^(\d{3})(\d{2})(\d{2})(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
   if(gluedMatch){
     s = `${gluedMatch[1]}${gluedMatch[2]}${gluedMatch[3]} ${gluedMatch[4]} ${gluedMatch[5]} ${gluedMatch[6]}`;
   } else {
+    // Rozbija sklejony ogon: nośność (2-3 cyfry) + DOT (2 cyfry) + bieżnik (np. "102236,3" -> "102 23 6,3")
+    s = s.replace(/(?:^|\s)(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/, ' $1 $2 $3');
     s = s.replace(/(\d{2})(\d{1,2}[,\.]\d)$/, '$1 $2');
   }
 
