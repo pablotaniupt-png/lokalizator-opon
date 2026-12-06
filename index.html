@@ -191,8 +191,9 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="card" style="margin-top:16px">
 <div><h2 style="margin:0 0 4px">Lista opon</h2><div class="label">Wyszukuj, filtruj i edytuj zapisane opony.</div></div>
 <div class="toolbar"><input id="search" class="search" placeholder="Szukaj po numerze, marce, modelu lub rozmiarze"><select id="filterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select></div>
-<div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th><th>Lokalizacja</th><th>Lokalizacja</th>
-<th>Uwagi (DOT / mm)</th><th>Akcje</th></tr></thead><tbody id="tireRows"></tbody></table></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th>
+<th>Lokalizacja</th><th>Uwagi (DOT / mm)</th><th>Akcje</th>
+</tr></thead><tbody id="tireRows"></tbody></table></div>
 </div>
 </section>
 
@@ -702,7 +703,14 @@ function render(){
     const text=[t.serial,t.brand,t.size,t.location,t.notes].join(' ').toLowerCase();
     return(!q||text.includes(q))&&(!fl||t.location===fl);
   });
-  $('#tireRows').innerHTML=rows.length?rows.map(t=>`<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${esc(t.location)}</td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`).join(''):'<tr><td colspan="5" class="empty">Brak zapisanych opon.</td></tr>';
+    $('#tireRows').innerHTML=rows.length?rows.map(t=>{
+    const cleanLoc = normalizeTireShelf(t.location);
+    const displayLoc = (!cleanLoc || /^magazyn$/i.test(cleanLoc) || /^na\s*magazynie$/i.test(cleanLoc))
+      ? '<span style="color:#b45309;font-weight:600;">Brak półki</span>'
+      : esc(cleanLoc);
+    return `<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${displayLoc}</td><td>${esc(t.notes||'—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`;
+  }).join(''):'<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
+
   const dl=$('#locationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
 }
@@ -1340,15 +1348,18 @@ let selectedHomologations=[];
 
 function parseQuickTireSpec(raw){
   let s=String(raw||'').trim();
-  if(!s&&!selectedSpeedIdx&&!selectedHomologations.length)return {size:'',autoNote:'',loadIndex:'',dot:'',tread:''};
+  const activeSpeedBtn = document.querySelector('[data-speed-idx].primary');
+  const currentSpeed = (activeSpeedBtn ? (activeSpeedBtn.dataset.speedIdx || activeSpeedBtn.textContent.trim()) : selectedSpeedIdx) || '';
+  const activeHoms = [...document.querySelectorAll('[data-homologation].primary')].map(b => b.dataset.homologation || b.textContent.trim());
+  const currentHoms = activeHoms.length ? activeHoms : selectedHomologations;
 
-  // Jeśli wpisano wszystkie cyfry ciurkiem bez spacji (np. "2253520102206,2" lub "2753520102206.3")
+  if(!s && !currentSpeed && !currentHoms.length) return {size:'',autoNote:'',loadIndex:'',dot:'',tread:''};
+
   const compactContinuous = s.replace(/\s+/g, '');
   const gluedMatch = compactContinuous.match(/^(\d{3})(\d{2})(\d{2})(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
   if(gluedMatch){
     s = `${gluedMatch[1]}${gluedMatch[2]}${gluedMatch[3]} ${gluedMatch[4]} ${gluedMatch[5]} ${gluedMatch[6]}`;
   } else {
-    // Rozdzielamy także jeśli bieżnik jest przyklejony na końcu po spacji lub bez (np. "2253520 102 206,2")
     s = s.replace(/(\d{2})(\d{1,2}[,\.]\d)$/, '$1 $2');
   }
 
@@ -1366,25 +1377,23 @@ function parseQuickTireSpec(raw){
     return ' '+val+' ';
   });
 
-  // Rozmiar (np. "2253520" -> "225/35 R20" lub "225/35 R20")
   let baseSize='';
   s=s.replace(/(?:^|\s)(\d{3})[\s\/\-]?(\d{2})[\s\/\-rR]?(\d{2})(?=\s|$)/, (_,w,p,r)=>{
     baseSize=`${w}/${p} R${r}`;
     return ' ';
   });
 
-  // Indeks nośności (2-3 cyfry, np. 102 lub 98)
-  let loadIndex='';
-  s=s.replace(/(?:^|\s)(\d{2,3})(?=\s|$)/, (_,li)=>{
+  let loadIndex='', typedSpeed='';
+  s=s.replace(/(?:^|\s)(\d{2,3})([RSTUHVWY])?(?=\s|$)/i, (_,li,sp)=>{
     const n=Number(li);
     if(n>=60 && n<=150){
       loadIndex=li;
+      if(sp) typedSpeed=sp.toUpperCase();
       return ' ';
     }
-    return ' '+li+' ';
+    return ' '+li+(sp||'')+' ';
   });
 
-  // Rok DOT (2 cyfry np. 20 lub 4 cyfry np. 2020)
   let dotStr='', dotVal='';
   s=s.replace(/(?:^|\s)(?:20)?(\d{2})(?=\s|$)/, (_,yr)=>{
     const y=Number(yr);
@@ -1396,15 +1405,16 @@ function parseQuickTireSpec(raw){
     return ' '+yr+' ';
   });
 
-  const speedPart = selectedSpeedIdx ? selectedSpeedIdx : '';
+  const speedPart = currentSpeed || typedSpeed || '';
   const idxCombined = (loadIndex || speedPart) ? `${loadIndex}${speedPart}` : '';
-  const homPart = selectedHomologations.length ? selectedHomologations.join(' ') : '';
+  const homPart = currentHoms.length ? currentHoms.join(' ') : '';
   const finalSize = [baseSize, idxCombined, homPart].filter(Boolean).join(' ');
   const autoNote = [dotStr, treadStr].filter(Boolean).join(' • ');
 
   return { size: finalSize, autoNote, loadIndex, dot: dotVal, tread: treadVal };
 }
-  
+
+
 function updateTirePreview(){
   const parsed=parseQuickTireSpec($('#quickSize')?.value||'');
   const prev=$('#quickTirePreview');
@@ -1486,7 +1496,12 @@ $('#quickTireForm').addEventListener('submit',async function(e){
   }
 
   const assignedLocation = ($('#quickTireLocation')?.value.trim() || autoAssignTireShelf(parsed.size));
-  const autoSerial='OP-'+Date.now().toString().slice(-6)+Math.floor(10+Math.random()*89);
+  const maxOpNum = (tires || []).reduce((max, item) => {
+    const m = String(item.serial || '').match(/^OP-?(\d+)$/i);
+    const n = m ? Number(m[1]) : 0;
+    return (n > 0 && n < 100000 && n > max) ? n : max;
+  }, 0);
+  const autoSerial = `OP-${maxOpNum + 1}`;
   const manualNotes=$('#quickNotes').value.trim();
   const fullNotes=[parsed.autoNote,manualNotes].filter(Boolean).join(' • ');
 
