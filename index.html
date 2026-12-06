@@ -191,7 +191,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="card" style="margin-top:16px">
 <div><h2 style="margin:0 0 4px">Lista opon</h2><div class="label">Wyszukuj, filtruj i edytuj zapisane opony.</div></div>
 <div class="toolbar"><input id="search" class="search" placeholder="Szukaj po numerze, marce, modelu lub rozmiarze"><select id="filterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select></div>
-<div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th><th>Lokalizacja</th><th>Akcje</th></tr></thead><tbody id="tireRows"></tbody></table></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th><th>Lokalizacja</th><th>Lokalizacja</th>
+<th>Uwagi (DOT / mm)</th><th>Akcje</th></tr></thead><tbody id="tireRows"></tbody></table></div>
 </div>
 </section>
 
@@ -2560,6 +2561,44 @@ function refreshTireShelfUI() {
   const locInput = document.getElementById('quickTireLocation') || document.querySelector('#quickTireForm input[placeholder*="półk"], #quickTireForm input[placeholder*="automat"]');
   const sizeInput = document.getElementById('quickSize');
   if (!locInput) return;
+  // 1. Generator krótkich numerów OP-1, OP-2, OP-3...
+function generateNextTireSerial() {
+  let maxNum = 0;
+  (tires || []).forEach(t => {
+    const m = String(t.serial || '').match(/^OP-?(\d+)$/i);
+    if (m) {
+      const n = Number(m[1]);
+      // Ignorujemy stare 8-cyfrowe numery losowe typu OP-86017414
+      if (n < 100000 && n > maxNum) maxNum = n;
+    }
+  });
+  return `OP-${maxNum + 1}`;
+}
+
+// 2. Ulepszony parser dla ciągów bez spacji (np. "2253520102206.2")
+function smartSplitCompactTireSpec(rawText) {
+  const clean = String(rawText || '').trim();
+  // Wzorzec: 3 cyfry szer. + 2 cyfry prof. + 2 cyfry felga + 2-3 cyfry nośność + 2 cyfry DOT + bieżnik (np. 6.2 lub 6,2)
+  const compact = clean.replace(/\s+/g, '').match(/^(\d{3})(\d{2})(\d{2})(\d{2,3})(\d{2})(\d[.,]\d)$/);
+  if (compact) {
+    const [, w, h, r, load, dot, tread] = compact;
+    return {
+      size: `${w}/${h} R${r} ${load}`,
+      notes: `DOT: 20${dot} • Bieżnik: ${tread.replace('.', ',')} mm`
+    };
+  }
+  return null;
+}
+
+// 3. Oczyszczanie lokalizacji (usuwa słowo "Magazyn" i naprawia daty z Google Sheets)
+function formatDisplayTireLocation(rawLoc) {
+  const val = normalizeTireShelf(rawLoc);
+  if (!val || /^na\s*magazynie$/i.test(val) || /^magazyn$/i.test(val)) {
+    return '<span style="color:#b45309; font-weight:600;">Brak półki</span>';
+  }
+  return `<strong style="color:#0f5145;">${val}</strong>`;
+}
+
 
   // Utwórz kontener podpowiedzi jeśli jeszcze nie istnieje
   let hintBox = document.getElementById('tireShelfHintBox');
