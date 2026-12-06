@@ -1355,16 +1355,23 @@ function parseQuickTireSpec(raw){
 
   if(!s && !currentSpeed && !currentHoms.length) return {size:'',autoNote:'',loadIndex:'',dot:'',tread:''};
 
-     const compactContinuous = s.replace(/\s+/g, '');
-  const gluedMatch = compactContinuous.match(/^(\d{3})(\d{2})(\d{2})(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
-  if(gluedMatch){
-    s = `${gluedMatch[1]}${gluedMatch[2]}${gluedMatch[3]} ${gluedMatch[4]} ${gluedMatch[5]} ${gluedMatch[6]}`;
+  // 1. Rozmiar na początku (obsługuje "2253520", "225/35R20", "225/35 R20", "225 35 20")
+  let baseSize='';
+  s = s.replace(/^(\d{3})\s*[\/\-]?\s*(\d{2})\s*(?:[\/\-]|[rR]\s*)?(\d{2})/, (_,w,p,r)=>{
+    baseSize=`${w}/${p} R${r}`;
+    return ' ';
+  }).trim();
+
+  // 2. Jeśli reszta to sklejony ciąg: nośność (2-3 cyfry) + DOT (2 cyfry) + bieżnik (np. "102206,4")
+  const compactTail = s.replace(/\s+/g, '');
+  const gluedTail = compactTail.match(/^(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
+  if(gluedTail){
+    s = `${gluedTail[1]} ${gluedTail[2]} ${gluedTail[3]}`;
   } else {
-    // Rozbija sklejony ogon: nośność (2-3 cyfry) + DOT (2 cyfry) + bieżnik (np. "102236,3" -> "102 23 6,3")
-    s = s.replace(/(?:^|\s)(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/, ' $1 $2 $3');
     s = s.replace(/(\d{2})(\d{1,2}[,\.]\d)$/, '$1 $2');
   }
 
+  // 3. Bieżnik (np. "6,4" lub "6.4")
   let treadStr='', treadVal='';
   s=s.replace(/(?:^|\s)(\d{1,2}[,\.]\d)\s*(?:mm)?(?=\s|$)/i, (_,val)=>{
     const num=parseFloat(val.replace(',','.'));
@@ -1379,12 +1386,7 @@ function parseQuickTireSpec(raw){
     return ' '+val+' ';
   });
 
-  let baseSize='';
-  s=s.replace(/(?:^|\s)(\d{3})[\s\/\-]?(\d{2})[\s\/\-rR]?(\d{2})(?=\s|$)/, (_,w,p,r)=>{
-    baseSize=`${w}/${p} R${r}`;
-    return ' ';
-  });
-
+  // 4. Indeks nośności + opcjonalna litera prędkości wpisana ręcznie (np. "102" lub "102H")
   let loadIndex='', typedSpeed='';
   s=s.replace(/(?:^|\s)(\d{2,3})([RSTUHVWY])?(?=\s|$)/i, (_,li,sp)=>{
     const n=Number(li);
@@ -1396,6 +1398,7 @@ function parseQuickTireSpec(raw){
     return ' '+li+(sp||'')+' ';
   });
 
+  // 5. Rok DOT (2 cyfry np. 20 lub 4 cyfry np. 2020)
   let dotStr='', dotVal='';
   s=s.replace(/(?:^|\s)(?:20)?(\d{2})(?=\s|$)/, (_,yr)=>{
     const y=Number(yr);
