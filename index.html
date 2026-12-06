@@ -1355,7 +1355,7 @@ function parseQuickTireSpec(raw){
 
   if(!s && !currentSpeed && !currentHoms.length) return {size:'',autoNote:'',loadIndex:'',dot:'',tread:''};
 
-  const compactContinuous = s.replace(/\s+/g, '');
+    const compactContinuous = s.replace(/\s+/g, '');
   const gluedMatch = compactContinuous.match(/^(\d{3})(\d{2})(\d{2})(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
   if(gluedMatch){
     s = `${gluedMatch[1]}${gluedMatch[2]}${gluedMatch[3]} ${gluedMatch[4]} ${gluedMatch[5]} ${gluedMatch[6]}`;
@@ -1467,10 +1467,11 @@ $('#quickTireForm').addEventListener('submit',async function(e){
 
   const pairMatch = findMatchingTireForPair(candidateObj);
   if(pairMatch){
+    const cleanPairLoc = normalizeTireShelf(pairMatch.location) || 'brak półki';
     const takePair = await showAppConfirm(
-      `Znaleziono oponę do pary na półce ${pairMatch.location}!\n` +
+      `Znaleziono oponę do pary na półce ${cleanPairLoc}!\n` +
       `${pairMatch.brand} ${pairMatch.size} (${pairMatch.notes || 'brak uwag'}, nr: ${pairMatch.serial})\n\n` +
-      `Czy skompletować parę i USUNĄĆ tamtą oponę z regału ${pairMatch.location}?`,
+      `Czy skompletować parę i USUNĄĆ tamtą oponę z regału ${cleanPairLoc}?`,
       { title: '🎯 Znaleziono parę!', confirmText: 'Tak, zdejmij parę z regału' }
     );
     if(takePair){
@@ -1478,7 +1479,8 @@ $('#quickTireForm').addEventListener('submit',async function(e){
         setSyncStatus('Zdejmowanie pary z regału…');
         await deleteRemote(pairMatch.serial);
         await syncFromCloud({ allowMigration: false });
-        showAppToast(`Skompletowano parę! Zdjęto oponę z półki ${pairMatch.location}.`);
+        showAppToast(`Skompletowano parę! Zdjęto oponę z półki ${cleanPairLoc}.`);
+
         $('#quickBrand').value = '';
         $('#quickSize').value = '';
         $('#quickNotes').value = '';
