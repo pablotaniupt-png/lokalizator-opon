@@ -2504,7 +2504,23 @@ function findMatchingTireForPair(newTireCandidate){
   }) || null;
 }
 
-function autoAssignTireShelf(targetSize){
+function normalizeTireShelf(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  if (/^\d+\/\d+$/.test(str)) return str;
+
+  // Naprawa błędu Google Sheets zamieniającego "1/1" na "Thu Jan 01 2026..."
+  const d = new Date(str);
+  if (!isNaN(d.getTime()) && str.includes('GMT')) {
+    const day = d.getDate();
+    const month = d.getMonth() + 1;
+    if (month <= 5 && day <= 3) return `${month}/${day}`;
+    if (day <= 5 && month <= 3) return `${day}/${month}`;
+  }
+  return str;
+}
+
+function autoAssignTireShelf(targetSize) {
   const shelves = [
     '1/1','1/2','1/3','2/1','2/2','2/3',
     '3/1','3/2','3/3','4/1','4/2','4/3',
@@ -2518,27 +2534,81 @@ function autoAssignTireShelf(targetSize){
   shelves.forEach(sh => stats.set(sh, { total: 0, sameSize: 0, sameDia: 0 }));
 
   (tires || []).forEach(t => {
-    if(t.status && t.status !== 'Na magazynie') return;
-    const loc = String(t.location || '').trim();
-    if(!loc) return;
-    if(!stats.has(loc)) stats.set(loc, { total: 0, sameSize: 0, sameDia: 0 });
+    if (t.status && t.status !== 'Na magazynie') return;
+    const loc = normalizeTireShelf(t.location);
+    if (!loc) return;
+    if (!stats.has(loc)) stats.set(loc, { total: 0, sameSize: 0, sameDia: 0 });
     const s = stats.get(loc);
     s.total += 1;
-    if(targetSize && String(t.size || '').includes(targetSize)) s.sameSize += 1;
-    if(targetDia && new RegExp(`R${targetDia}\\b`, 'i').test(String(t.size || ''))) s.sameDia += 1;
+    if (targetSize && String(t.size || '').includes(targetSize)) s.sameSize += 1;
+    if (targetDia && new RegExp(`R${targetDia}\\b`, 'i').test(String(t.size || ''))) s.sameDia += 1;
   });
 
   const sameSize = [...stats.entries()].filter(([, s]) => s.sameSize > 0 && s.total < maxPerShelf).sort((a, b) => a[1].total - b[1].total)[0];
-  if(sameSize) return sameSize[0];
+  if (sameSize) return sameSize[0];
 
-  if(targetDia){
+  if (targetDia) {
     const sameDia = [...stats.entries()].filter(([, s]) => s.sameDia > 0 && s.total < maxPerShelf).sort((a, b) => a[1].total - b[1].total)[0];
-    if(sameDia) return sameDia[0];
+    if (sameDia) return sameDia[0];
   }
 
   const free = [...stats.entries()].filter(([, s]) => s.total < maxPerShelf).sort((a, b) => a[1].total - b[1].total || a[0].localeCompare(b[0], 'pl', { numeric: true }))[0];
   return free ? free[0] : '1/1';
 }
+
+function refreshTireShelfUI() {
+  const locInput = document.getElementById('quickTireLocation') || document.querySelector('#quickTireForm input[placeholder*="półk"], #quickTireForm input[placeholder*="automat"]');
+  const sizeInput = document.getElementById('quickSize');
+  if (!locInput) return;
+
+  // Utwórz kontener podpowiedzi jeśli jeszcze nie istnieje
+  let hintBox = document.getElementById('tireShelfHintBox');
+  if (!hintBox) {
+    hintBox = document.createElement('div');
+    hintBox.id = 'tireShelfHintBox';
+    hintBox.style.cssText = 'margin-top:6px; font-size:13px; color:#176b5b; display:flex; flex-wrap:wrap; gap:6px; align-items:center;';
+    locInput.insertAdjacentElement('afterend', hintBox);
+  }
+
+  // Zlicz zajętość półek
+  const counts = {};
+  (tires || []).forEach(t => {
+    if (t.status && t.status !== 'Na magazynie') return;
+    const loc = normalizeTireShelf(t.location);
+    if (/^\d+\/\d+$/.test(loc)) counts[loc] = (counts[loc] || 0) + 1;
+  });
+
+  // Wyciągnij rozmiar z pola #quickSize (np. "2255519" -> "225/55 R19")
+  const rawSize = (sizeInput ? sizeInput.value : '').replace(/\s+/g, '');
+  const m = rawSize.match(/^(\d{3})(\d{2})(\d{2})/);
+  const parsedSize = m ? `${m[1]}/${m[2]} R${m[3]}` : '';
+  const recommended = autoAssignTireShelf(parsedSize);
+
+  locInput.placeholder = `Autom. wybierze: ${recommended} (zajęte ${counts[recommended] || 0}/9)`;
+
+  // Wygeneruj klikalne propozycje: rekomendowana + najluźniejsze półki
+  const shelves = ['1/1','1/2','1/3','2/1','2/2','2/3','3/1','3/2','3/3','4/1','4/2','4/3','5/1','5/2','5/3'];
+  const topShelves = [recommended, ...shelves.filter(s => s !== recommended && (counts[s] || 0) < 9)].slice(0, 5);
+
+  hintBox.innerHTML = `<span>Propozycja:</span>` + topShelves.map((sh, idx) => {
+    const used = counts[sh] || 0;
+    const bg = idx === 0 ? '#176b5b' : '#e8f3f1';
+    const col = idx === 0 ? '#fff' : '#0f5145';
+    return `<button type="button" data-pick-shelf="${sh}" style="border:none; border-radius:6px; padding:3px 8px; cursor:pointer; font-weight:600; background:${bg}; color:${col};">${sh} (${used}/9)</button>`;
+  }).join('');
+
+  hintBox.querySelectorAll('[data-pick-shelf]').forEach(btn => {
+    btn.onclick = () => {
+      locInput.value = btn.dataset.pickShelf;
+    };
+  });
+}
+
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'quickSize') refreshTireShelfUI();
+});
+setInterval(refreshTireShelfUI, 1500);
+
 
 updateBackupInfo();
 render();
