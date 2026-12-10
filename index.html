@@ -246,7 +246,9 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="card" style="margin-top:16px">
 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
 <div><h2 style="margin:0 0 4px">Lista felg</h2><div class="label">Wyszukuj po stylingu, numerze produktu, lokalizacji lub uwagach.</div></div>
-<button type="button" class="btn" id="rimRefreshBtn">↻ Odśwież felgi</button>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button type="button" class="btn" id="rimHistoryBtn">🕒 Historia (14 dni)</button>
+  <button type="button" class="btn" id="rimRefreshBtn">↻ Odśwież felgi</button>
 </div>
 <div class="toolbar">
 <input id="rimSearch" class="search" placeholder="Szukaj po stylingu, numerze produktu lub lokalizacji">
@@ -2693,9 +2695,53 @@ renderRims();
 syncFromCloud();
 syncRimsFromCloud();
 setInterval(()=>{syncFromCloud({silent:true,allowMigration:false});syncRimsFromCloud({silent:true});},60000);
+async function openRimHistoryModal() {
+  const modal = $('#rimHistoryModal');
+  const list = $('#rimHistoryList');
+  if (!modal || !list) return;
+  list.innerHTML = '<div style="color:#66727f;padding:12px">Pobieranie historii felg…</div>';
+  modal.classList.add('open');
+  try {
+    const items = await jsonp({ action: 'getRimHistory' });
+    if (!Array.isArray(items) || !items.length) {
+      list.innerHTML = '<div style="color:#66727f;padding:12px">Brak usuniętych lub wydanych felg w ostatnich 14 dniach.</div>';
+      return;
+    }
+    list.innerHTML = items.map(h => `
+      <div style="border:1px solid #e4e8ed;border-radius:10px;padding:10px 12px;background:#f8fafb">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <strong>${esc(h.code || 'Felgi')} • ${esc(String(h.quantity))} szt.</strong>
+          <span style="font-size:12px;color:#66727f">${esc(h.date)}</span>
+        </div>
+        ${h.details ? `<div style="font-size:13px;color:#344054;margin-top:3px">${esc(h.details)}</div>` : ''}
+        ${h.reason ? `<div style="font-size:12px;color:#0f5145;font-weight:600;margin-top:3px">${esc(h.reason)}</div>` : ''}
+      </div>
+    `).join('');
+  } catch (err) {
+    list.innerHTML = `<div style="color:#b42318;padding:12px">Błąd pobierania historii: ${esc(err.message)}</div>`;
+  }
+}
+
+$('#rimHistoryBtn')?.addEventListener('click', openRimHistoryModal);
+$('#closeRimHistoryModal')?.addEventListener('click', () => $('#rimHistoryModal')?.classList.remove('open'));
+$('#cancelRimHistoryBtn')?.addEventListener('click', () => $('#rimHistoryModal')?.classList.remove('open'));
+$('#rimHistoryModal')?.addEventListener('click', e => { if (e.target === $('#rimHistoryModal')) $('#rimHistoryModal').classList.remove('open'); });
+
 </script>
 <datalist id="locationSuggestions"></datalist>
 <datalist id="rimLocationSuggestions"></datalist>
+<div class="modal" id="rimHistoryModal">
+  <div class="modal-box" style="width:min(760px,100%)">
+    <div class="modal-head">
+      <h3>🕒 Historia wydań i usunięć felg (ostatnie 14 dni)</h3>
+      <button class="close" id="closeRimHistoryModal" type="button">×</button>
+    </div>
+    <div id="rimHistoryList" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <div class="actions" style="margin-top:16px">
+      <button type="button" class="btn" id="cancelRimHistoryBtn">Zamknij</button>
+    </div>
+  </div>
+</div>
 <div id="printLabelSheet"></div>
 </body>
 </html>
