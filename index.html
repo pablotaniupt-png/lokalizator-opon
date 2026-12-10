@@ -2413,14 +2413,16 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
       }
     }
 
-    const oemInp = $('#quickRimProductNumber') || $('#quickRimOem');
+        const oemInp = $('#quickRimProduct');
     const stInp = $('#quickRimStyling');
 
     if (oemCode && oemInp) {
       oemInp.value = oemCode;
       oemInp.dispatchEvent(new Event('input', { bubbles: true }));
       oemInp.dispatchEvent(new Event('change', { bubbles: true }));
-      oemInp.dispatchEvent(new Event('blur', { bubbles: true }));
+      if (typeof lookupRimFields === 'function') {
+        lookupRimFields(oemCode, 'quickRim');
+      }
     } else if (stylingCode && stInp) {
       stInp.value = stylingCode;
       stInp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2429,6 +2431,7 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
         lookupRimByStyling(stylingCode, 'quickRim');
       }
     }
+
 
     const qtyMatch = lower.match(/(?:ilo[śs][ćc]\s*(\d+)|(\d+)\s*szt)/i);
     if (qtyMatch && $('#quickRimQuantity')) {
