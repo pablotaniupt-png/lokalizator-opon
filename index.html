@@ -2730,12 +2730,18 @@ $('#rimHistoryModal')?.addEventListener('click', e => { if (e.target === $('#rim
 </script>
 <datalist id="locationSuggestions"></datalist>
 <datalist id="rimLocationSuggestions"></datalist>
-<div class="modal" id="rimHistoryModal">
+<div class="modal" id="rimHistoryModal" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="modal-box" style="width:min(760px,100%)">
     <div class="modal-head">
       <h3>🕒 Historia wydań i usunięć felg (ostatnie 14 dni)</h3>
-      <button class="close" id="closeRimHistoryModal" type="button">×</button>
+      <button class="close" id="closeRimHistoryModal" type="button" onclick="document.getElementById('rimHistoryModal').classList.remove('open')">×</button>
     </div>
+    <div id="rimHistoryList" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <div class="actions" style="margin-top:16px">
+      <button type="button" class="btn" id="cancelRimHistoryBtn" onclick="document.getElementById('rimHistoryModal').classList.remove('open')">Zamknij</button>
+    </div>
+  </div>
+</div>
     <div id="rimHistoryList" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
     <div class="actions" style="margin-top:16px">
       <button type="button" class="btn" id="cancelRimHistoryBtn">Zamknij</button>
