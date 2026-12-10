@@ -2390,20 +2390,75 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
 
   rec.onresult = (e) => {
     const raw = (e.results && e.results[0] && e.results[0][0]) ? e.results[0][0].transcript : '';
-    // Zamieniamy ewentualne liczebniki słowne na cyfry (np. "sześć sześć sześć" -> "666")
     const normalized = typeof normalizeSpokenPolishNumbers === 'function' ? normalizeSpokenPolishNumbers(raw) : raw.toLowerCase();
     const lower = normalized.toLowerCase();
 
-    // 1. Szukamy numeru Stylingu: zarówno "styling 666", jak i samo "666" lub "666m"
-    let stylingCode = '';
-    const explicitSt = lower.match(/(?:styling|wz[óo]r|st)\s*(\d{1,4}[a-z]?)/i);
-    if(explicitSt){
-      stylingCode = explicitSt.at(1).toUpperCase();
-    } else {
-      // Jeśli powiedziano samo "666" lub pierwsza liczba ma 1-4 cyfry
-      const bareSt = lower.match(/\b(\d{1,4}[a-z]?)\b/i);
-      if(bareSt) stylingCode = bareSt.at(1).toUpperCase();
+    // Usuwamy frazę lokalizacji (np. "regał K2 1 4", "półka 2 3") przed szukaniem numeru OEM/Styling,
+    // żeby cyfry z lokalizacji nie skleiły się z numerem felgi
+    const withoutLoc = lower.replace(/(?:rega[łl]|p[óo][łl]ka|lokalizacja)\s*[a-z0-9\s\/-]+$/i, '').trim();
+
+    // 1A. Szukamy 7-znakowego numeru OEM (także rozdzielonego spacjami/myślnikami przez mikrofon, np. "6 883 522")
+    let oemCode = '';
+    const gluedAlnum = withoutLoc.replace(/[\s\-]+/g, '');
+    const oemMatch = gluedAlnum.match(/(?:oem|numer|nr)?([a-z0-9]{7})\b/i);
+    if (oemMatch && /\d{5,7}/.test(oemMatch[1])) {
+      oemCode = oemMatch[1].toUpperCase();
     }
+
+    // 1B. Jeśli nie znaleziono 7-znakowego OEM, szukamy krótkiego kodu Styling (1–4 cyfry + opcjonalna litera)
+    let stylingCode = '';
+    if (!oemCode) {
+      const explicitSt = withoutLoc.match(/(?:styling|wz[óo]r|st)\s*(\d{1,4}[a-z]?)/i);
+      if (explicitSt) {
+        stylingCode = explicitSt[1].toUpperCase();
+      } else {
+        const bareSt = withoutLoc.match(/\b(\d{1,4}[a-z]?)\b/i);
+        if (bareSt) stylingCode = bareSt[1].toUpperCase();
+      }
+    }
+
+    const oemInp = $('#quickRimProductNumber') || $('#quickRimOem');
+    const stInp = $('#quickRimStyling');
+
+    if (oemCode && oemInp) {
+      oemInp.value = oemCode;
+      oemInp.dispatchEvent(new Event('input', { bubbles: true }));
+      oemInp.dispatchEvent(new Event('change', { bubbles: true }));
+      oemInp.dispatchEvent(new Event('blur', { bubbles: true }));
+    } else if (stylingCode && stInp) {
+      stInp.value = stylingCode;
+      stInp.dispatchEvent(new Event('input', { bubbles: true }));
+      stInp.dispatchEvent(new Event('change', { bubbles: true }));
+      if (typeof lookupRimByStyling === 'function') {
+        lookupRimByStyling(stylingCode, 'quickRim');
+      }
+    }
+
+    // 2. Ilość sztuk (np. "ilość 4" lub "4 sztuki")
+    const qtyMatch = lower.match(/(?:ilo[śs][ćc]\s*(\d+)|(\d+)\s*szt)/i);
+    if (qtyMatch && $('#quickRimQuantity')) {
+      $('#quickRimQuantity').value = qtyMatch[1] || qtyMatch[2];
+    }
+
+    // 3. Lokalizacja (np. "regał K2 1 4")
+    const loc = typeof parseSpokenLocation === 'function' ? parseSpokenLocation(lower) : '';
+    if (loc && $('#quickRimLocation')) {
+      $('#quickRimLocation').value = loc;
+    }
+
+    // 4. Oś (przód / tył)
+    if (/\bprz[óo]d\b/i.test(lower) && $('#quickRimNotes')) {
+      const cur = $('#quickRimNotes').value.trim();
+      if (!/prz[óo]d/i.test(cur)) $('#quickRimNotes').value = cur ? `${cur} • Przód` : 'Przód';
+    } else if (/\bty[łl]\b/i.test(lower) && $('#quickRimNotes')) {
+      const cur = $('#quickRimNotes').value.trim();
+      if (!/ty[łl]/i.test(cur)) $('#quickRimNotes').value = cur ? `${cur} • Tył` : 'Tył';
+    }
+
+    const recognizedInfo = oemCode ? `OEM: ${oemCode}` : `Styling: ${stylingCode || '—'}`;
+    showAppToast(`Usłyszałem: "${raw}" → wpisano ${recognizedInfo}`);
+  };
+
 
     const stInp = $('#quickRimStyling');
     if(stylingCode && stInp){
