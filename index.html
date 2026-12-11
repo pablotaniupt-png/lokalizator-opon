@@ -103,7 +103,16 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   </div>
   <div id="dashRimSmartResult" style="margin-top:12px"></div>
 </div>
-
+<div class="card" style="margin-top:16px">
+  <h3 style="margin-top:0">Raporty PDF na e-mail</h3>
+  <p class="label">Wyślij na pocztę zestawienie PDF z pozycji dodanych w tej sesji lub pełny stan magazynu.</p>
+  <div class="toolbar" style="margin-bottom:0">
+    <button type="button" class="btn primary" id="sendSessionPdfBtn" style="background:#176b5b;border-color:#0f5145">📧 PDF z tej sesji (<span id="sessionCountBadge">0</span>)</button>
+    <button type="button" class="btn" id="sendAllPdfBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700">📄 PDF cały stan magazynu</button>
+    <button type="button" class="btn" id="clearSessionPdfBtn" title="Wyzeruj licznik bieżącej sesji">✕ Wyczyść sesję</button>
+  </div>
+  <div id="sessionPdfInfo" class="label" style="margin-top:8px">W bieżącej sesji: 0 opon, 0 wpisów felg.</div>
+</div>
 
 <div class="card" style="margin-top:16px">
 <h3 style="margin-top:0">Kopia zapasowa danych</h3>
@@ -1120,6 +1129,7 @@ async function handleQuickRimSubmit(keepForSecondAxle=false){
   try{
     $('#rimSyncStatus').textContent='Zapisywanie wpisu felg…';
     await apiPostRim({action:'addRim',rim});
+    trackSessionItem('rim', rim.id);
 
     if(pendingLinkRimIds.length&&completeId){
       for(const oldId of pendingLinkRimIds){
@@ -1533,6 +1543,7 @@ $('#quickTireForm').addEventListener('submit',async function(e){
   try{
     setSyncStatus('Zapisywanie opony…');
     await addRemote(tire);
+    trackSessionItem('tire', tire.serial);
     selectedSpeedIdx='';
     selectedHomologations=[];
     document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
@@ -2727,6 +2738,74 @@ $('#rimHistoryBtn')?.addEventListener('click', openRimHistoryModal);
 $('#closeRimHistoryModal')?.addEventListener('click', () => $('#rimHistoryModal')?.classList.remove('open'));
 $('#cancelRimHistoryBtn')?.addEventListener('click', () => $('#rimHistoryModal')?.classList.remove('open'));
 $('#rimHistoryModal')?.addEventListener('click', e => { if (e.target === $('#rimHistoryModal')) $('#rimHistoryModal').classList.remove('open'); });
+
+  const SESSION_LOG_KEY = 'lokalizator_session_items_v1';
+
+function getSessionLog() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(SESSION_LOG_KEY) || '{}');
+    return {
+      tires: Array.isArray(raw.tires) ? raw.tires : [],
+      rims: Array.isArray(raw.rims) ? raw.rims : []
+    };
+  } catch (e) {
+    return { tires: [], rims: [] };
+  }
+}
+
+function updateSessionPdfUI() {
+  const log = getSessionLog();
+  const total = log.tires.length + log.rims.length;
+  const badge = $('#sessionCountBadge');
+  const info = $('#sessionPdfInfo');
+  if (badge) badge.textContent = String(total);
+  if (info) info.textContent = `W bieżącej sesji: ${log.tires.length} opon, ${log.rims.length} wpisów felg.`;
+}
+
+function trackSessionItem(type, idOrSerial) {
+  if (!idOrSerial) return;
+  const log = getSessionLog();
+  if (type === 'tire' && !log.tires.includes(idOrSerial)) log.tires.push(idOrSerial);
+  if (type === 'rim' && !log.rims.includes(idOrSerial)) log.rims.push(idOrSerial);
+  sessionStorage.setItem(SESSION_LOG_KEY, JSON.stringify(log));
+  updateSessionPdfUI();
+}
+
+async function triggerPdfReport(mode, btn) {
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = '⏳ Generuję i wysyłam PDF…';
+  try {
+    const log = getSessionLog();
+    if (mode === 'session' && !log.tires.length && !log.rims.length) {
+      throw new Error('Nie dodano jeszcze żadnych opon ani felg w tej sesji.');
+    }
+    const params = { action: 'sendPdfReport', mode };
+    if (mode === 'session') {
+      params.tireSerials = log.tires.join(',');
+      params.rimIds = log.rims.join(',');
+    }
+    const res = await jsonp(params, 25000);
+    if (!res || !res.success) throw new Error(res?.error || 'Błąd wysyłki PDF.');
+    showAppToast(`Wysłano raport PDF na ${res.email}!`);
+  } catch (err) {
+    showAppToast('Błąd raportu PDF: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+    updateSessionPdfUI();
+  }
+}
+
+$('#sendSessionPdfBtn')?.addEventListener('click', function() { triggerPdfReport('session', this); });
+$('#sendAllPdfBtn')?.addEventListener('click', function() { triggerPdfReport('all', this); });
+$('#clearSessionPdfBtn')?.addEventListener('click', () => {
+  sessionStorage.removeItem(SESSION_LOG_KEY);
+  updateSessionPdfUI();
+  showAppToast('Licznik bieżącej sesji został wyzerowany.', 'info');
+});
+
+updateSessionPdfUI();
 
 </script>
 <datalist id="locationSuggestions"></datalist>
