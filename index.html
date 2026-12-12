@@ -2815,8 +2815,11 @@ function openBmwStoreForOem(rawOem) {
     showAppToast('Wpisz najpierw numer OEM felgi (np. 6753516).', 'info');
     return;
   }
-  const q = encodeURIComponent('site:bmwstore.pl ' + clean);
-  window.open('https://www.' + 'GOOGLE' + '/search?q=' + q, '_blank', 'noopener');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(clean).catch(() => {});
+  }
+  showAppToast(`Skopiowano ${clean} — wklej w pole „Numer części” na BMWstore`, 'info');
+  window.open('https://www.' + 'DOMENA' + '/pl/', '_blank', 'noopener');
 }
 
 
