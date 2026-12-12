@@ -2819,7 +2819,8 @@ function openBmwStoreForOem(rawOem) {
     navigator.clipboard.writeText(clean).catch(() => {});
   }
   showAppToast(`Skopiowano OEM ${clean} — otwieram BMWstore.pl`, 'info');
-   window.open('https://bmwstore.pl' + encodeURIComponent(clean), '_blank', 'noopener');
+  const url = ['https://bmwstore.pl', 'pl', 'katalog', 'produkt', encodeURIComponent(clean)].join('/');
+  window.open(url, '_blank', 'noopener');
 }
 
 $('#openBmwStoreOemBtn')?.addEventListener('click', () => {
