@@ -2819,7 +2819,7 @@ function openBmwStoreForOem(rawOem) {
     navigator.clipboard.writeText(clean).catch(() => {});
   }
   showAppToast(`Skopiowano OEM ${clean} — otwieram BMWstore.pl`, 'info');
-  window.open(`https://bmwstore.pl{encodeURIComponent(clean)}`, '_blank', 'noopener');
+   window.open('https://bmwstore.pl' + encodeURIComponent(clean), '_blank', 'noopener');
 }
 
 $('#openBmwStoreOemBtn')?.addEventListener('click', () => {
