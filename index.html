@@ -1081,18 +1081,18 @@ async function lookupRimByStyling(stylingVal, prefix){
 
 
 function limitRimOemInput(input){
-  input.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
+  input?.addEventListener('input',()=>{input.value=input.value.replace(/[^A-Za-z0-9]/g,'').slice(0,7).toUpperCase();});
 }
 limitRimOemInput($('#quickRimProduct'));
 limitRimOemInput($('#rimProduct'));
-$('#quickRimProduct').addEventListener('change',()=>lookupRimFields($('#quickRimProduct').value,'quickRim'));
-$('#rimProduct').addEventListener('change',()=>lookupRimFields($('#rimProduct').value,'rim'));
+$('#quickRimProduct')?.addEventListener('change',()=>lookupRimFields($('#quickRimProduct').value,'quickRim'));
+$('#rimProduct')?.addEventListener('change',()=>lookupRimFields($('#rimProduct').value,'rim'));
 
-$('#quickRimStyling').addEventListener('input',()=>{
+$('#quickRimStyling')?.addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#quickRimStyling').value,'quickRim'),350);
 });
-$('#rimStyling').addEventListener('input',()=>{
+$('#rimStyling')?.addEventListener('input',()=>{
   clearTimeout(stylingLookupTimer);
   stylingLookupTimer=setTimeout(()=>lookupRimByStyling($('#rimStyling').value,'rim'),350);
 });
