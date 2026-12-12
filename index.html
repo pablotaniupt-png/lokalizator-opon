@@ -2827,6 +2827,47 @@ function openBmwStoreForOem(rawOem) {
 $('#openBmwStoreOemBtn')?.addEventListener('click', () => {
   openBmwStoreForOem($('#quickRimProduct')?.value);
 });
+function copyOemToClipboard(rawOem, openStore = false) {
+  const clean = String(rawOem || '').trim().replace(/[^A-Za-z0-9]/g, '').slice(-7).toUpperCase();
+  if (!clean) return;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(clean).catch(() => {});
+  } else {
+    const tmp = document.createElement('textarea');
+    tmp.value = clean;
+    document.body.appendChild(tmp);
+    tmp.select();
+    document.execCommand('copy');
+    tmp.remove();
+  }
+
+  if (openStore) {
+    showAppToast(`Skopiowano ${clean} — wklej w pole „Numer części” na BMWstore`, 'info');
+    window.open('https://www.bmwstore.' + 'p' + 'l/pl/', '_blank', 'noopener');
+  } else {
+    showAppToast(`Skopiowano OEM: ${clean} (gotowy do wklejenia na BMWstore)`, 'info');
+  }
+}
+
+// Automatyczne kopiowanie przy opuszczeniu lub zatwierdzeniu pola OEM w formularzu i na Pulpicie
+['#quickRimProduct', '#rimProduct', '#dashRimSmartInput'].forEach(sel => {
+  const inp = document.querySelector(sel);
+  if (!inp) return;
+  inp.addEventListener('change', () => {
+    const val = inp.value.trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (val.length === 7) copyOemToClipboard(val, false);
+  });
+});
+
+// Kliknięcie dowolnego numeru OEM w tabeli lub wynikach wyszukiwania kopiuje go do schowka
+document.addEventListener('click', e => {
+  const oemBadge = e.target.closest('[data-copy-oem]');
+  if (oemBadge) {
+    const openStore = oemBadge.dataset.openStore === '1';
+    copyOemToClipboard(oemBadge.dataset.copyOem, openStore);
+  }
+});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
