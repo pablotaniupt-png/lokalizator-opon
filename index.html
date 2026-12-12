@@ -2819,8 +2819,9 @@ function openBmwStoreForOem(rawOem) {
     navigator.clipboard.writeText(clean).catch(() => {});
   }
   showAppToast(`Skopiowano ${clean} — wklej w pole „Numer części” na BMWstore`, 'info');
-  window.open('https://www.' + 'DOMENA' + '/pl/', '_blank', 'noopener');
+  window.open('https://www.bmwstore.' + 'p' + 'l/pl/', '_blank', 'noopener');
 }
+
 
 
 $('#openBmwStoreOemBtn')?.addEventListener('click', () => {
