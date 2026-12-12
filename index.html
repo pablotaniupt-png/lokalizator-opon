@@ -229,15 +229,16 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <span class="label" style="font-size:12px">Wpisz Numer OEM <b>lub</b> numer Stylingu, aby pobrać resztę</span>
 </div>
 <div class="key-grid">
-<div class="field">
-<label>Numer OEM (maks. 7 znaków)</label>
-<input id="quickRimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074">
-</div>
-<div class="field">
-  <label>Numer OEM (maks. 7 znaków)</label>
-  <div style="display:flex;gap:6px">
-    <input id="quickRimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074" style="flex:1">
-    <button type="button" class="btn" id="openBmwStoreOemBtn" title="Sprawdź ten numer OEM na BMWstore.pl" style="padding:0 10px;font-size:13px;border-color:#99c7bc;color:#0f5145">🌐 BMWstore</button>
+  <div class="field">
+    <label>Numer OEM (maks. 7 znaków)</label>
+    <div style="display:flex;gap:6px">
+      <input id="quickRimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074" style="flex:1">
+      <button type="button" class="btn" id="openBmwStoreOemBtn" title="Sprawdź ten numer OEM na BMWstore.pl" style="padding:0 10px;font-size:13px;border-color:#99c7bc;color:#0f5145">🌐 BMWstore</button>
+    </div>
+  </div>
+  <div class="field">
+    <label>Styling (np. 666)</label>
+    <input id="quickRimStyling" inputmode="numeric" placeholder="np. 666 lub 437">
   </div>
 </div>
 <div id="quickRimStylingOptions" class="styling-picker" style="display:none"></div>
