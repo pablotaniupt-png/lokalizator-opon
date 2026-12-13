@@ -2963,6 +2963,7 @@ function openRimListingGenerator(rimId) {
   $('#listingTitleLen').textContent = `(${finalTitle.length}/70 znaków)`;
   $('#listingBodyInput').value = lines.join('\n');
   $('#listingModal').classList.add('open');
+  window.currentListingRimIds = sorted.map(x => x.id);
 }
 
 document.addEventListener('click', e => {
@@ -2985,6 +2986,33 @@ $('#openOlxAddBtn')?.addEventListener('click', () => {
 $('#openFbMarketBtn')?.addEventListener('click', () => {
   window.open('https://www.facebook.' + 'com/marketplace/create/item', '_blank', 'noopener');
 });
+async function markCurrentListingAsPublished() {
+  const ids = window.currentListingRimIds || [];
+  if (!ids.length) return;
+  const today = new Date().toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
+  const tag = `[Wystawione ${today}]`;
+  const btn = document.getElementById('markRimListedBtn');
+  if (btn) btn.disabled = true;
+  try {
+    for (const id of ids) {
+      const item = rims.find(x => x.id === id);
+      if (!item) continue;
+      const cleanNotes = String(item.notes || '').replace(/\[Wystawione[^\]]*\]/g, '').trim();
+      const updated = normalizeRim({
+        ...item,
+        notes: cleanNotes ? `${cleanNotes} • ${tag}` : tag,
+        updatedAt: new Date().toISOString()
+      });
+      await apiPostRim({ action: 'updateRim', rim: updated });
+    }
+    await syncRimsFromCloud({ silent: true });
+    showAppToast(`Oznaczono w arkuszu jako wystawione (${tag})!`);
+  } catch (err) {
+    showAppToast('Nie udało się zapisać statusu: ' + err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 
 </script>
 <datalist id="locationSuggestions"></datalist>
@@ -3033,6 +3061,8 @@ $('#openFbMarketBtn')?.addEventListener('click', () => {
       </div>
       <div style="display:flex;gap:8px">
         <button type="button" class="btn" onclick="document.getElementById('listingModal').classList.remove('open')">Zamknij</button>
+        <button type="button" class="btn" id="markRimListedBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="markCurrentListingAsPublished()">✓ Oznacz jako wystawione</button>
+<button type="button" class="btn" id="markRimListedBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="markCurrentListingAsPublished()">✓ Oznacz jako wystawione</button>
         <button type="button" class="btn primary save-main" id="copyListingBodyBtn" onclick="(function(){var el=document.getElementById('listingBodyInput');el.select();navigator.clipboard?.writeText(el.value);if(typeof showAppToast==='function')showAppToast('Skopiowano cały opis ogłoszenia!');})()">📋 Kopiuj cały opis</button>
       </div>
     </div>
