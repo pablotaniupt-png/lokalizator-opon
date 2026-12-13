@@ -283,7 +283,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 
 </div>
 <div id="rimSyncStatus" class="label" style="margin:-4px 0 12px">Łączenie ze wspólną bazą felg…</div>
-<div class="table-wrap"><table class="table"><thead><tr><th>ID Kompletu</th><th>Styling</th><th>Rozmiar</th><th>Numer produktu</th><th>Ilość</th><th>Lokalizacja</th><th>Uwagi</th><th>Akcje</th></tr></thead><tbody id="rimRows"></tbody></table></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>ID Kompletu</th><th>Styling</th><th>Rozmiar</th><th>Numer produktu</th><th>Ilość</th><th>Lokalizacja</th><th>Uwagi</th><th>Status OLX</th><th>Akcje</th>
+</tr></thead><tbody id="rimRows"></tbody></table></div>
 </div>
 </section>
 
@@ -478,11 +479,12 @@ function normalizeRim(r){
     quantity:Math.max(0,Math.floor(Number(r.quantity)||0)),
     location:String(r.location||'').trim(),
     notes:String(r.notes||'').trim(),
-    olxStatus: String(r.olxStatus || '').trim(),
+    olxStatus:String(r.olxStatus||'').trim(),
     createdAt:r.createdAt||new Date().toISOString(),
     updatedAt:r.updatedAt||new Date().toISOString()
   };
 }
+
 function loadLocalRims(){
   try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
 }
@@ -641,16 +643,17 @@ async function apiGetRims(){
 }
 async function apiPostRim(payload){
   const params={action:payload.action||''};
-  if(payload.rim){
-    params.id=String(payload.rim.id||'');
-    params.completeId=String(payload.rim.completeId||'');
-    params.styling=String(payload.rim.styling||'');
-    params.size=String(payload.rim.size||'');
-    params.productNumber=String(payload.rim.productNumber||'');
-    params.quantity=String(payload.rim.quantity||'');
-    params.location=String(payload.rim.location||'');
-    params.notes=String(payload.rim.notes||'');
-  }
+ if(payload.rim){
+  params.id=String(payload.rim.id||'');
+  params.completeId=String(payload.rim.completeId||'');
+  params.styling=String(payload.rim.styling||'');
+  params.size=String(payload.rim.size||'');
+  params.productNumber=String(payload.rim.productNumber||'');
+  params.quantity=String(payload.rim.quantity||'');
+  params.location=String(payload.rim.location||'');
+  params.notes=String(payload.rim.notes||'');
+  params.olxStatus=String(payload.rim.olxStatus||'');
+}
   if(payload.id)params.id=String(payload.id);
   const data=await jsonp(params);
   if(!data||!data.success)throw new Error(data?.error||'Błąd operacji na felgach.');
@@ -928,9 +931,10 @@ function renderRims(){
     const cidCell=cid
       ? `<button type="button" class="badge" data-rim-filter-set="${esc(cid.toUpperCase())}" title="${isBadgeActive?'Kliknij, aby pokazać wszystkie':'Filtruj tylko zestaw '+esc(cid.toUpperCase())}" style="cursor:pointer;border:none;${isBadgeActive?'background:#0f5145;color:#fff':''}">${esc(cid)}${isBadgeActive?' ×':''}</button>`
       : '—';
-    return `<tr><td>${cidCell}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions">${mixGroup?`<button type="button" class="btn primary" data-rim-mix-link="${esc(r.id)}" title="Połącz te 4 sztuki w jeden komplet">★ Połącz w komplet</button>`:''}<button type="button" class="btn" data-rim-listing="${esc(r.id)}" title="Generuj gotowy tytuł i opis na OLX / FB">📋 Ogłoszenie</button><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button>
+    return `<tr><td>${cidCell}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td<td>${esc(r.notes||'—')}</td><td>${r.olxStatus ? `<span class="badge" style="background:#e6f4ea;color:#137333">📢 ${esc(r.olxStatus)}</span>` : '<span style="color:#98a2b3;font-size:12px">Niewystawione</span>'}</td><td><div class="row-actions">
+>${esc(r.notes||'—')}</td><td><div class="row-actions">${mixGroup?`<button type="button" class="btn primary" data-rim-mix-link="${esc(r.id)}" title="Połącz te 4 sztuki w jeden komplet">★ Połącz w komplet</button>`:''}<button type="button" class="btn" data-rim-listing="${esc(r.id)}" title="Generuj gotowy tytuł i opis na OLX / FB">📋 Ogłoszenie</button><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button>
 <button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`;
-  }).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
+  }).join(''):'<tr><td colspan="9" class="empty">Brak zapisanych wpisów felg.</td></tr>';
   const dl=$('#rimLocationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
   updateNextRimIdHints();
@@ -3063,6 +3067,7 @@ async function markCurrentListingAsPublished() {
       <div style="display:flex;gap:8px">
         <button type="button" class="btn" onclick="document.getElementById('listingModal').classList.remove('open')">Zamknij</button>
         <button type="button" class="btn" id="markRimListedBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="markCurrentListingAsPublished()">✓ Oznacz jako wystawione</button>
+
 <button type="button" class="btn" id="markRimListedBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="markCurrentListingAsPublished()">✓ Oznacz jako wystawione</button>
         <button type="button" class="btn primary save-main" id="copyListingBodyBtn" onclick="(function(){var el=document.getElementById('listingBodyInput');el.select();navigator.clipboard?.writeText(el.value);if(typeof showAppToast==='function')showAppToast('Skopiowano cały opis ogłoszenia!');})()">📋 Kopiuj cały opis</button>
       </div>
