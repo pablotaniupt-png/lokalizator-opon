@@ -3032,7 +3032,8 @@ window.submitNewWantedRim = async function() {
   const btn = document.getElementById('addWantedRimBtn');
   if (btn) btn.disabled = true;
   try {
-    await apiPostRim({ action: 'addWantedRim', label: label || query, query });
+    const res = await jsonp({ action: 'addWantedRim', label: label || query, query });
+if (!res || !res.success) throw new Error(res?.error || 'Błąd zapisu.');
     document.getElementById('wantedRimLabel').value = '';
     document.getElementById('wantedRimQuery').value = '';
     showAppToast('Dodano do radaru poszukiwanych felg!');
