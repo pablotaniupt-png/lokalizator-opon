@@ -926,7 +926,8 @@ function renderRims(){
     const cidCell=cid
       ? `<button type="button" class="badge" data-rim-filter-set="${esc(cid.toUpperCase())}" title="${isBadgeActive?'Kliknij, aby pokazać wszystkie':'Filtruj tylko zestaw '+esc(cid.toUpperCase())}" style="cursor:pointer;border:none;${isBadgeActive?'background:#0f5145;color:#fff':''}">${esc(cid)}${isBadgeActive?' ×':''}</button>`
       : '—';
-    return `<tr><td>${cidCell}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions">${mixGroup?`<button type="button" class="btn primary" data-rim-mix-link="${esc(r.id)}" title="Połącz te 4 sztuki w jeden komplet">★ Połącz w komplet</button>`:''}<button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`;
+    return `<tr><td>${cidCell}</td><td class="serial">${esc(r.styling)}</td><td>${esc(r.size||'—')}</td><td>${esc(r.productNumber||'—')}</td><td><span class="badge">${esc(String(r.quantity))}</span></td><td class="loc">${esc(r.location)}</td><td>${esc(r.notes||'—')}</td><td><div class="row-actions">${mixGroup?`<button type="button" class="btn primary" data-rim-mix-link="${esc(r.id)}" title="Połącz te 4 sztuki w jeden komplet">★ Połącz w komplet</button>`:''}<button type="button" class="btn" data-rim-listing="${esc(r.id)}" title="Generuj gotowy tytuł i opis na OLX / FB">📋 Ogłoszenie</button><button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button>
+<button type="button" class="btn primary" data-rim-edit="${esc(r.id)}">Edytuj</button><button type="button" class="btn danger" data-rim-delete="${esc(r.id)}" title="Usuń ten wpis felg">Usuń wpis</button></div></td></tr>`;
   }).join(''):'<tr><td colspan="8" class="empty">Brak zapisanych wpisów felg.</td></tr>';
   const dl=$('#rimLocationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
@@ -2868,6 +2869,122 @@ document.addEventListener('click', e => {
     copyOemToClipboard(oemBadge.dataset.copyOem, openStore);
   }
 });
+function copyTextSafe(text, toastMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  } else {
+    const tmp = document.createElement('textarea');
+    tmp.value = text;
+    document.body.appendChild(tmp);
+    tmp.select();
+    document.execCommand('copy');
+    tmp.remove();
+  }
+  showAppToast(toastMsg || 'Skopiowano do schowka!');
+}
+
+function openRimListingGenerator(rimId) {
+  const baseRim = rims.find(x => x.id === rimId);
+  if (!baseRim) return;
+
+  // Jeśli felga należy do kompletu/pary (np. K1 lub PARA2), zbieramy wszystkie osie tego zestawu
+  const cid = String(baseRim.completeId || '').trim().toUpperCase();
+  const group = cid
+    ? rims.filter(x => String(x.completeId || '').trim().toUpperCase() === cid)
+    : [baseRim];
+
+  // Sortujemy Przód -> Tył
+  const sorted = [...group].sort((a, b) => {
+    const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
+    const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
+    return aF - bF;
+  });
+
+  const totalQty = sorted.reduce((s, x) => s + (Number(x.quantity) || 0), 0);
+  const qtyLabel = totalQty === 4 ? 'Komplet 4 szt.' : (totalQty === 2 ? 'Para 2 szt.' : `${totalQty} szt.`);
+  const stylingRaw = String(baseRim.styling || '').replace(/^styling\s*/i, '').trim();
+  const stylingTitle = stylingRaw ? `Styling ${stylingRaw}` : '';
+
+  // Wyciągnięcie średnicy (np. 20") i modelu BMW z uwag
+  const allText = sorted.map(x => `${x.size} ${x.notes}`).join(' ');
+  const diaMatch = allText.match(/[xX](\d{2})\b/);
+  const diaStr = diaMatch ? `${diaMatch[1]}"` : '';
+  const pcdMatch = allText.match(/\b(5x\d{3})\b/i);
+  const pcdStr = pcdMatch ? pcdMatch[1] : '';
+  const modelMatch = String(baseRim.notes || '').match(/\(([^)]+)\)/);
+  const carModels = modelMatch ? modelMatch[1] : 'BMW';
+
+  // Budowa krótkiego tytułu pod limit 70 znaków OLX
+  const titleParts = [
+    'Oryginalne felgi',
+    carModels.includes('BMW') ? carModels : `BMW ${carModels}`,
+    stylingTitle,
+    diaStr,
+    pcdStr,
+    totalQty === 4 ? 'komplet' : (totalQty === 2 ? 'para' : '')
+  ].filter(Boolean);
+  const finalTitle = titleParts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 70);
+
+  // Budowa szczegółowego opisu
+  const lines = [
+    `Sprzedam oryginalne felgi aluminiowe ${carModels.includes('BMW') ? carModels : 'BMW'}${stylingTitle ? ' – ' + stylingTitle : ''} (${qtyLabel}).`,
+    '',
+    'PARAMETRY TECHNICZNE:'
+  ];
+
+  sorted.forEach((item, idx) => {
+    const isFront = /prz[oó]d|front|\bva\b/i.test(item.size + ' ' + item.notes);
+    const isRear = /ty[lł]|rear|\bha\b/i.test(item.size + ' ' + item.notes);
+    const axisName = sorted.length > 1
+      ? (isFront ? '• Oś przednia' : (isRear ? '• Oś tylna' : `• Pozycja ${idx + 1}`))
+      : '• Wymiary';
+    const oemInfo = item.productNumber ? ` | Nr OEM: ${item.productNumber}` : '';
+    const qtyInfo = sorted.length > 1 ? ` (${item.quantity} szt.)` : '';
+    lines.push(`${axisName}${qtyInfo}: ${item.size || '—'}${oemInfo}`);
+  });
+
+  if (pcdStr) lines.push(`• Rozstaw śrub: ${pcdStr}`);
+  if (modelMatch) lines.push(`• Przeznaczenie: ${modelMatch[1]}`);
+
+  const locs = [...new Set(sorted.map(x => x.location).filter(Boolean))].join(', ');
+  const refCode = [cid, locs].filter(Boolean).join(' / ');
+
+  lines.push(
+    '',
+    'STAN I INFORMACJE DODATKOWE:',
+    '• Felgi oryginalne BMW (nie chińskie zamienniki)',
+    '• Stan widoczny na zdjęciach, sprawdzone na wyważarce',
+    '• Możliwy odbiór osobisty lub bezpieczna wysyłka kurierska na palecie / w kartonach',
+    '',
+    `Nr magazynowy: ${refCode || '—'}`
+  );
+
+  $('#listingTitleInput').value = finalTitle;
+  $('#listingTitleLen').textContent = `(${finalTitle.length}/70 znaków)`;
+  $('#listingBodyInput').value = lines.join('\n');
+  $('#listingModal').classList.add('open');
+}
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-rim-listing]');
+  if (btn) openRimListingGenerator(btn.dataset.rimListing);
+});
+
+$('#copyListingTitleBtn')?.addEventListener('click', () => {
+  copyTextSafe($('#listingTitleInput')?.value || '', 'Skopiowano tytuł ogłoszenia!');
+});
+
+$('#copyListingBodyBtn')?.addEventListener('click', () => {
+  copyTextSafe($('#listingBodyInput')?.value || '', 'Skopiowano cały opis ogłoszenia!');
+});
+
+$('#openOlxAddBtn')?.addEventListener('click', () => {
+  window.open('https://www.olx.' + 'p' + 'l/adding/', '_blank', 'noopener');
+});
+
+$('#openFbMarketBtn')?.addEventListener('click', () => {
+  window.open('https://www.facebook.' + 'com/marketplace/create/item', '_blank', 'noopener');
+});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
@@ -2890,6 +3007,38 @@ document.addEventListener('click', e => {
     </div>
   </div>
 </div>
-<div id="printLabelSheet"></div>
+<div class="modal" id="listingModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal-box" style="width:min(680px,100%)">
+    <div class="modal-head">
+      <h3>📋 Generator ogłoszenia (OLX / FB Marketplace)</h3>
+      <button class="close" type="button" onclick="document.getElementById('listingModal').classList.remove('open')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="field full">
+        <label>Tytuł ogłoszenia <span id="listingTitleLen" class="label" style="display:inline">(0/70 znaków)</span></label>
+        <div style="display:flex;gap:8px">
+          <input id="listingTitleInput" style="flex:1;font-weight:700" oninput="document.getElementById('listingTitleLen').textContent='('+this.value.length+'/70 znaków)'">
+          <button type="button" class="btn primary" id="copyListingTitleBtn">Kopiuj tytuł</button>
+        </div>
+      </div>
+      <div class="field full">
+        <label>Treść ogłoszenia (możesz dowolnie dopisać cenę, stan lub wysyłkę przed skopiowaniem)</label>
+        <textarea id="listingBodyInput" rows="13" style="line-height:1.45"></textarea>
+      </div>
+    </div>
+    <div class="actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="openOlxAddBtn" style="border-color:#002f34;color:#002f34;font-weight:700">↗ Otwórz OLX</button>
+        <button type="button" class="btn" id="openFbMarketBtn" style="border-color:#1877f2;color:#1877f2;font-weight:700">↗ Otwórz FB Marketplace</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn" onclick="document.getElementById('listingModal').classList.remove('open')">Zamknij</button>
+        <button type="button" class="btn primary save-main" id="copyListingBodyBtn">📋 Kopiuj cały opis</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <div id="printLabelSheet"></div>
 </body>
 </html>
