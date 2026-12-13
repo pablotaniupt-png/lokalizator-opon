@@ -3018,7 +3018,7 @@ $('#openFbMarketBtn')?.addEventListener('click', () => {
         <label>Tytuł ogłoszenia <span id="listingTitleLen" class="label" style="display:inline">(0/70 znaków)</span></label>
         <div style="display:flex;gap:8px">
           <input id="listingTitleInput" style="flex:1;font-weight:700" oninput="document.getElementById('listingTitleLen').textContent='('+this.value.length+'/70 znaków)'">
-          <button type="button" class="btn primary" id="copyListingTitleBtn">Kopiuj tytuł</button>
+          <button type="button" class="btn primary" id="copyListingTitleBtn" onclick="(function(){var el=document.getElementById('listingTitleInput');el.select();navigator.clipboard?.writeText(el.value);if(typeof showAppToast==='function')showAppToast('Skopiowano tytuł ogłoszenia!');})()">Kopiuj tytuł</button>
         </div>
       </div>
       <div class="field full">
@@ -3028,16 +3028,17 @@ $('#openFbMarketBtn')?.addEventListener('click', () => {
     </div>
     <div class="actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn" id="openOlxAddBtn" style="border-color:#002f34;color:#002f34;font-weight:700">↗ Otwórz OLX</button>
-        <button type="button" class="btn" id="openFbMarketBtn" style="border-color:#1877f2;color:#1877f2;font-weight:700">↗ Otwórz FB Marketplace</button>
+        <button type="button" class="btn" id="openOlxAddBtn" style="border-color:#002f34;color:#002f34;font-weight:700" onclick="window.open('https://www.olx.'+'p'+'l/adding/','_blank','noopener')">↗ Otwórz OLX</button>
+        <button type="button" class="btn" id="openFbMarketBtn" style="border-color:#1877f2;color:#1877f2;font-weight:700" onclick="window.open('https://www.facebook.'+'com/marketplace/create/item','_blank','noopener')">↗ Otwórz FB Marketplace</button>
       </div>
       <div style="display:flex;gap:8px">
         <button type="button" class="btn" onclick="document.getElementById('listingModal').classList.remove('open')">Zamknij</button>
-        <button type="button" class="btn primary save-main" id="copyListingBodyBtn">📋 Kopiuj cały opis</button>
+        <button type="button" class="btn primary save-main" id="copyListingBodyBtn" onclick="(function(){var el=document.getElementById('listingBodyInput');el.select();navigator.clipboard?.writeText(el.value);if(typeof showAppToast==='function')showAppToast('Skopiowano cały opis ogłoszenia!');})()">📋 Kopiuj cały opis</button>
       </div>
     </div>
   </div>
 </div>
+
 
   <div id="printLabelSheet"></div>
 </body>
