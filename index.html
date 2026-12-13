@@ -2967,6 +2967,11 @@ function openRimListingGenerator(rimId) {
 }
 
 window.markCurrentListingAsPublished = async function() {
+  document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-rim-listing]');
+  if (btn) openRimListingGenerator(btn.dataset.rimListing);
+});
+
   const ids = window.currentListingRimIds || [];
   if (!ids.length) {
     showAppToast('Brak przypisanych felg — otwórz ogłoszenie ponownie.', 'error');
