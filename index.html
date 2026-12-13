@@ -485,7 +485,6 @@ function normalizeRim(r){
   };
 }
 
-
 function loadLocalRims(){
   try{const raw=localStorage.getItem(RKEY);return raw?JSON.parse(raw).map(normalizeRim):[];}catch(e){return [];}
 }
