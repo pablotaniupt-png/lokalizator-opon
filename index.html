@@ -708,7 +708,7 @@ async function updateRemote(tire){await apiPost({action:'update',tire});}
 async function deleteRemote(serial){await apiPost({action:'delete',serial});}
 
 function locations(){return [...new Set(tires.map(t=>String(t.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
-function showView(name){$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$$('.view').forEach(v=>v.classList.toggle('active',v.id===name));render();renderRims();}
+function showView(name){$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$$('.view').forEach(v=>v.classList.toggle('active',v.id===name));render();;}
 
 function render(){
   const locs=locations();
@@ -2967,11 +2967,6 @@ function openRimListingGenerator(rimId) {
 }
 
 window.markCurrentListingAsPublished = async function() {
-  document.addEventListener('click', e => {
-  const btn = e.target.closest('[data-rim-listing]');
-  if (btn) openRimListingGenerator(btn.dataset.rimListing);
-});
-
   const ids = window.currentListingRimIds || [];
   if (!ids.length) {
     showAppToast('Brak przypisanych felg — otwórz ogłoszenie ponownie.', 'error');
@@ -3001,6 +2996,12 @@ window.markCurrentListingAsPublished = async function() {
     if (btn) { btn.disabled = false; btn.textContent = '✓ Oznacz jako wystawione'; }
   }
 };
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-rim-listing]');
+  if (btn) openRimListingGenerator(btn.dataset.rimListing);
+});
+
 
 </script>
 <datalist id="locationSuggestions"></datalist>
