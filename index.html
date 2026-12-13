@@ -2891,25 +2891,25 @@ function openRimListingGenerator(rimId) {
   const baseRim = rims.find(x => x.id === rimId);
   if (!baseRim) return;
 
-  // Jeśli felga należy do kompletu/pary (np. K1 lub PARA2), zbieramy wszystkie osie tego zestawu
   const cid = String(baseRim.completeId || '').trim().toUpperCase();
   const group = cid
     ? rims.filter(x => String(x.completeId || '').trim().toUpperCase() === cid)
     : [baseRim];
 
-  // Sortujemy Przód -> Tył
   const sorted = [...group].sort((a, b) => {
     const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
     const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
     return aF - bF;
   });
 
+  // Zapamiętujemy ID wszystkich felg z tego ogłoszenia do oznaczenia jako wystawione
+  window.currentListingRimIds = sorted.map(x => x.id);
+
   const totalQty = sorted.reduce((s, x) => s + (Number(x.quantity) || 0), 0);
   const qtyLabel = totalQty === 4 ? 'Komplet 4 szt.' : (totalQty === 2 ? 'Para 2 szt.' : `${totalQty} szt.`);
   const stylingRaw = String(baseRim.styling || '').replace(/^styling\s*/i, '').trim();
   const stylingTitle = stylingRaw ? `Styling ${stylingRaw}` : '';
 
-  // Wyciągnięcie średnicy (np. 20") i modelu BMW z uwag
   const allText = sorted.map(x => `${x.size} ${x.notes}`).join(' ');
   const diaMatch = allText.match(/[xX](\d{2})\b/);
   const diaStr = diaMatch ? `${diaMatch[1]}"` : '';
@@ -2918,7 +2918,6 @@ function openRimListingGenerator(rimId) {
   const modelMatch = String(baseRim.notes || '').match(/\(([^)]+)\)/);
   const carModels = modelMatch ? modelMatch[1] : 'BMW';
 
-  // Budowa krótkiego tytułu pod limit 70 znaków OLX
   const titleParts = [
     'Oryginalne felgi',
     carModels.includes('BMW') ? carModels : `BMW ${carModels}`,
@@ -2929,7 +2928,6 @@ function openRimListingGenerator(rimId) {
   ].filter(Boolean);
   const finalTitle = titleParts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 70);
 
-  // Budowa szczegółowego opisu
   const lines = [
     `Sprzedam oryginalne felgi aluminiowe ${carModels.includes('BMW') ? carModels : 'BMW'}${stylingTitle ? ' – ' + stylingTitle : ''} (${qtyLabel}).`,
     '',
@@ -2960,66 +2958,44 @@ function openRimListingGenerator(rimId) {
     '• Stan widoczny na zdjęciach, sprawdzone na wyważarce',
     '• Możliwy odbiór osobisty lub bezpieczna wysyłka kurierska na palecie / w kartonach',
     '',
-    `Nr magazynowy: ${refCode || '—'}`
   );
 
   $('#listingTitleInput').value = finalTitle;
   $('#listingTitleLen').textContent = `(${finalTitle.length}/70 znaków)`;
   $('#listingBodyInput').value = lines.join('\n');
- window.currentListingRimIds = sorted.map(x => x.id);
-$('#listingModal').classList.add('open');
+  $('#listingModal').classList.add('open');
 }
 
-document.addEventListener('click', e => {
-  const btn = e.target.closest('[data-rim-listing]');
-  if (btn) openRimListingGenerator(btn.dataset.rimListing);
-});
-
-$('#copyListingTitleBtn')?.addEventListener('click', () => {
-  copyTextSafe($('#listingTitleInput')?.value || '', 'Skopiowano tytuł ogłoszenia!');
-});
-
-$('#copyListingBodyBtn')?.addEventListener('click', () => {
-  copyTextSafe($('#listingBodyInput')?.value || '', 'Skopiowano cały opis ogłoszenia!');
-});
-
-$('#openOlxAddBtn')?.addEventListener('click', () => {
-  window.open('https://www.olx.' + 'p' + 'l/adding/', '_blank', 'noopener');
-});
-
-$('#openFbMarketBtn')?.addEventListener('click', () => {
-  window.open('https://www.facebook.' + 'com/marketplace/create/item', '_blank', 'noopener');
-});
-async function markCurrentListingAsPublished() {
+window.markCurrentListingAsPublished = async function() {
   const ids = window.currentListingRimIds || [];
   if (!ids.length) {
-    showAppToast('Brak przypisanych felg w tym oknie — zamknij i otwórz ogłoszenie ponownie.', 'error');
+    showAppToast('Brak przypisanych felg — otwórz ogłoszenie ponownie.', 'error');
     return;
   }
   const today = new Date().toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
   const tag = `Wystawione ${today}`;
   const btn = document.getElementById('markRimListedBtn');
-  if (btn) btn.disabled = true;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Zapisuję...'; }
   try {
     for (const id of ids) {
       const item = rims.find(x => x.id === id);
       if (!item) continue;
-      const updated = normalizeRim({
+      const updated = {
         ...item,
         olxStatus: tag,
         updatedAt: new Date().toISOString()
-      });
+      };
       await apiPostRim({ action: 'updateRim', rim: updated });
     }
     await syncRimsFromCloud({ silent: true });
     document.getElementById('listingModal')?.classList.remove('open');
     showAppToast(`Zapisano status: ${tag}!`);
   } catch (err) {
-    showAppToast('Nie udało się zapisać statusu: ' + err.message, 'error');
+    showAppToast('Błąd zapisu statusu: ' + err.message, 'error');
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Oznacz jako wystawione'; }
   }
-}
+};
 
 </script>
 <datalist id="locationSuggestions"></datalist>
