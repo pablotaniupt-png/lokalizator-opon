@@ -259,6 +259,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
 <div><h2 style="margin:0 0 4px">Lista felg</h2><div class="label">Wyszukuj po stylingu, numerze produktu, lokalizacji lub uwagach.</div></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button type="button" class="btn" id="wantedRimsBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="openWantedRimsModal()">🔔 Poszukiwane</button>
  <button type="button" class="btn" id="rimHistoryBtn" onclick="openRimHistoryModal()">🕒 Historia (14 dni)</button>
   <button type="button" class="btn" id="rimRefreshBtn">↻ Odśwież felgi</button>
 </div>
@@ -2989,6 +2990,69 @@ document.addEventListener('click', e => {
   if (btn) openRimListingGenerator(btn.dataset.rimListing);
 });
 
+window.openWantedRimsModal = async function() {
+  const modal = document.getElementById('wantedRimsModal');
+  const list = document.getElementById('wantedRimsList');
+  if (!modal || !list) return;
+  list.innerHTML = '<div style="color:#66727f;padding:10px">Ładowanie listy poszukiwanych felg…</div>';
+  modal.classList.add('open');
+  try {
+    const items = await jsonp({ action: 'getWantedRims' });
+    if (!Array.isArray(items) || !items.length) {
+      list.innerHTML = '<div style="color:#66727f;padding:10px">Brak zapisanych poszukiwań. Dodaj pierwszą brakującą felgę powyżej.</div>';
+      return;
+    }
+    list.innerHTML = items.map(w => {
+      const slug = w.query.toLowerCase().replace(/[^a-z0-9ąćęłńóśźż]+/g, '-').replace(/^-|-$/g, '');
+      const olxUrl = ['https://www.olx.' + 'pl', 'oferty', 'q-' + encodeURIComponent(slug), ''].join('/');
+      const allegroUrl = ['https://allegro.' + 'pl', 'listing?string=' + encodeURIComponent(w.query)].join('/');
+      return `
+        <div style="border:1px solid #d0d7de;border-radius:10px;padding:10px 12px;background:#f8fafb;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div>
+            <strong>${esc(w.label)}</strong><br>
+            <span style="font-size:12.5px;color:#475467">Fraza: <code>${esc(w.query)}</code> • Znaleziono ofert w historii: <b>${w.foundCount}</b></span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${olxUrl}','_blank','noopener')">↗ OLX</button>
+            <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${allegroUrl}','_blank','noopener')">↗ Allegro</button>
+            <button type="button" class="btn danger" style="padding:6px 10px;font-size:12.5px" onclick="removeWantedRim('${esc(w.id)}')">Usuń</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    list.innerHTML = `<div style="color:#b42318;padding:10px">Błąd: ${esc(err.message)}</div>`;
+  }
+};
+
+window.submitNewWantedRim = async function() {
+  const label = document.getElementById('wantedRimLabel')?.value.trim() || '';
+  const query = document.getElementById('wantedRimQuery')?.value.trim() || '';
+  if (!query) { showAppToast('Wpisz numer OEM lub Styling do szukania.', 'error'); return; }
+  const btn = document.getElementById('addWantedRimBtn');
+  if (btn) btn.disabled = true;
+  try {
+    await apiPostRim({ action: 'addWantedRim', label: label || query, query });
+    document.getElementById('wantedRimLabel').value = '';
+    document.getElementById('wantedRimQuery').value = '';
+    showAppToast('Dodano do radaru poszukiwanych felg!');
+    window.openWantedRimsModal();
+  } catch (err) {
+    showAppToast('Błąd dodawania: ' + err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.removeWantedRim = async function(id) {
+  try {
+    await jsonp({ action: 'deleteWantedRim', id });
+    showAppToast('Usunięto z radaru.');
+    window.openWantedRimsModal();
+  } catch (err) {
+    showAppToast('Błąd usuwania: ' + err.message, 'error');
+  }
+};
 
 </script>
 <datalist id="locationSuggestions"></datalist>
@@ -3044,6 +3108,32 @@ document.addEventListener('click', e => {
   </div>
 </div>
 
+<div class="modal" id="wantedRimsModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal-box" style="width:min(680px,100%)">
+    <div class="modal-head">
+      <h3>🔔 Radar brakujących felg (OLX / Allegro)</h3>
+      <button class="close" type="button" onclick="document.getElementById('wantedRimsModal').classList.remove('open')">×</button>
+    </div>
+    <p class="label" style="margin-top:0">Dodaj brakującą felgę (np. <b>Styling 238 przód</b> i numer OEM <b>6775405</b>). Skrypt sprawdza OLX co 2 godz. i wysyła nowe oferty na e-mail.</p>
+    <div class="form-grid" style="margin-bottom:14px">
+      <div class="field">
+        <label>Opis felgi (dla Ciebie)</label>
+        <input id="wantedRimLabel" placeholder="np. Styling 238 przód 8Jx18">
+      </div>
+      <div class="field">
+        <label>Fraza szukana (OEM lub Styling) *</label>
+        <input id="wantedRimQuery" placeholder="np. 6775405 lub styling 238">
+      </div>
+      <div class="field full" style="flex-direction:row;justify-content:flex-end">
+        <button type="button" class="btn primary" id="addWantedRimBtn" onclick="submitNewWantedRim()">+ Dodaj do radaru</button>
+      </div>
+    </div>
+    <div id="wantedRimsList" style="max-height:48vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <div class="actions" style="margin-top:16px">
+      <button type="button" class="btn" onclick="document.getElementById('wantedRimsModal').classList.remove('open')">Zamknij</button>
+    </div>
+  </div>
+</div>
 
   <div id="printLabelSheet"></div>
 </body>
