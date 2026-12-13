@@ -2966,8 +2966,8 @@ function openRimListingGenerator(rimId) {
   $('#listingTitleInput').value = finalTitle;
   $('#listingTitleLen').textContent = `(${finalTitle.length}/70 znaków)`;
   $('#listingBodyInput').value = lines.join('\n');
-  $('#listingModal').classList.add('open');
-  window.currentListingRimIds = sorted.map(x => x.id);
+ window.currentListingRimIds = sorted.map(x => x.id);
+$('#listingModal').classList.add('open');
 }
 
 document.addEventListener('click', e => {
@@ -2992,7 +2992,10 @@ $('#openFbMarketBtn')?.addEventListener('click', () => {
 });
 async function markCurrentListingAsPublished() {
   const ids = window.currentListingRimIds || [];
-  if (!ids.length) return;
+  if (!ids.length) {
+    showAppToast('Brak przypisanych felg w tym oknie — zamknij i otwórz ogłoszenie ponownie.', 'error');
+    return;
+  }
   const today = new Date().toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
   const tag = `Wystawione ${today}`;
   const btn = document.getElementById('markRimListedBtn');
@@ -3009,7 +3012,8 @@ async function markCurrentListingAsPublished() {
       await apiPostRim({ action: 'updateRim', rim: updated });
     }
     await syncRimsFromCloud({ silent: true });
-    showAppToast(`Zapisano w kolumnie I arkusza: ${tag}!`);
+    document.getElementById('listingModal')?.classList.remove('open');
+    showAppToast(`Zapisano status: ${tag}!`);
   } catch (err) {
     showAppToast('Nie udało się zapisać statusu: ' + err.message, 'error');
   } finally {
@@ -3065,8 +3069,6 @@ async function markCurrentListingAsPublished() {
       <div style="display:flex;gap:8px">
         <button type="button" class="btn" onclick="document.getElementById('listingModal').classList.remove('open')">Zamknij</button>
         <button type="button" class="btn" id="markRimListedBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="markCurrentListingAsPublished()">✓ Oznacz jako wystawione</button>
-
-<button type="button" class="btn" id="markRimListedBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="markCurrentListingAsPublished()">✓ Oznacz jako wystawione</button>
         <button type="button" class="btn primary save-main" id="copyListingBodyBtn" onclick="(function(){var el=document.getElementById('listingBodyInput');el.select();navigator.clipboard?.writeText(el.value);if(typeof showAppToast==='function')showAppToast('Skopiowano cały opis ogłoszenia!');})()">📋 Kopiuj cały opis</button>
       </div>
     </div>
