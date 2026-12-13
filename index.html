@@ -478,6 +478,7 @@ function normalizeRim(r){
     quantity:Math.max(0,Math.floor(Number(r.quantity)||0)),
     location:String(r.location||'').trim(),
     notes:String(r.notes||'').trim(),
+    olxStatus: String(r.olxStatus || '').trim(),
     createdAt:r.createdAt||new Date().toISOString(),
     updatedAt:r.updatedAt||new Date().toISOString()
   };
@@ -653,6 +654,7 @@ async function apiPostRim(payload){
   if(payload.id)params.id=String(payload.id);
   const data=await jsonp(params);
   if(!data||!data.success)throw new Error(data?.error||'Błąd operacji na felgach.');
+  if (payload.rim.olxStatus !== undefined) params.olxStatus = String(payload.rim.olxStatus || '');
   return data;
 }
 async function syncRimsFromCloud(options={}){
@@ -2990,23 +2992,22 @@ async function markCurrentListingAsPublished() {
   const ids = window.currentListingRimIds || [];
   if (!ids.length) return;
   const today = new Date().toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-  const tag = `[Wystawione ${today}]`;
+  const tag = `Wystawione ${today}`;
   const btn = document.getElementById('markRimListedBtn');
   if (btn) btn.disabled = true;
   try {
     for (const id of ids) {
       const item = rims.find(x => x.id === id);
       if (!item) continue;
-      const cleanNotes = String(item.notes || '').replace(/\[Wystawione[^\]]*\]/g, '').trim();
       const updated = normalizeRim({
         ...item,
-        notes: cleanNotes ? `${cleanNotes} • ${tag}` : tag,
+        olxStatus: tag,
         updatedAt: new Date().toISOString()
       });
       await apiPostRim({ action: 'updateRim', rim: updated });
     }
     await syncRimsFromCloud({ silent: true });
-    showAppToast(`Oznaczono w arkuszu jako wystawione (${tag})!`);
+    showAppToast(`Zapisano w kolumnie I arkusza: ${tag}!`);
   } catch (err) {
     showAppToast('Nie udało się zapisać statusu: ' + err.message, 'error');
   } finally {
