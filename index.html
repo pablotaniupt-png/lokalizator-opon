@@ -65,7 +65,30 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   #printLabelSheet .tires-box { border: 2px solid #111; border-radius: 5px; padding: 8px 10px; background: #fafafa; }
   #printLabelSheet .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
   #printLabelSheet .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
+  #printLabelSheet.thermal-mode {
+    width: 50mm !important;
+    padding: 0;
+    margin: 0;
+  }
+  .rim-label-50x30 {
+    width: 50mm;
+    height: 30mm;
+    box-sizing: border-box;
+    padding: 1.6mm 2mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1.5mm;
+    font-family: Arial, sans-serif;
+    color: #000;
+    background: #fff;
+    page-break-after: always;
+    break-after: page;
+    overflow: hidden;
+  }
 }
+
+
 </style>
 </head>
 <body>
@@ -408,7 +431,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     <div id="quickLabelMatches" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto"></div>
     <div class="actions" style="margin-top:16px">
       <button type="button" class="btn" id="cancelQuickLabelBtn">Zamknij</button>
-      <button type="button" class="btn primary save-main" id="printQuickLabelBtn" style="display:none">🖨 Drukuj etykietę A4</button>
+      <button type="button" class="btn primary save-main" id="printQuickLabelBtn" style="display:none">🖨 Drukuj etykietę A4</button><button type="button" class="btn" style="border-color:#0f5145;color:#0f5145;font-weight:700" onclick="printRimThermalLabel50x30(rims.filter(r => quickLabelSelectedIds.has(r.id)))">🏷️ Drukuj 50×30 mm (QR)</button>
+
     </div>
   </div>
 </div>
@@ -2006,11 +2030,112 @@ function printCustomRimLabelA4(selectedRims){
       cardsList.push(cardHtml);
     }
   });
-
-  sheetHost.innerHTML = `<div class="sheet">${cardsList.slice(0, 4).join('')}</div>`;
+    sheetHost.innerHTML = `<div class="sheet">${cardsList.slice(0, 4).join('')}</div>`;
   closeQuickLabelModal();
   window.print();
 }
+
+function printRimThermalLabel50x30(selectedRims) {
+  if (!selectedRims || !selectedRims.length) {
+    showAppToast('Zaznacz przynajmniej jedną pozycję do wydruku.', 'error');
+    return;
+  }
+
+  const sheetHost = $('#printLabelSheet');
+  if (!sheetHost) return;
+
+  const mode = $('#quickLabelMode')?.value || 'SZTUKA';
+  const copiesPerVariant = Math.max(1, Math.min(4, Number($('#quickLabelCopies')?.value) || 1));
+  const modeBadge = mode === 'KOMPLET' ? 'KPL' : (mode === 'PARA' ? 'PARA' : '1 SZT');
+
+  const sorted = [...selectedRims].sort((a, b) => {
+    const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
+    const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
+    return aF - bF;
+  });
+
+  const baseUrl = window.location.origin + window.location.pathname;
+  const labelsHtml = [];
+
+  sorted.forEach(item => {
+    const wzCode = String(item.styling || '').replace(/^styling\s*/i, '').trim() || '—';
+    const spec = typeof parseAxleSpec === 'function' ? parseAxleSpec(item) : { axleLabel: '', dimText: item.size || '', etText: '' };
+    const axleShort = /prz[oó]d/i.test(spec.axleLabel) ? 'PRZÓD' : (/ty[lł]/i.test(spec.axleLabel) ? 'TYŁ' : '');
+    const scanUrl = `${baseUrl}?rimId=${encodeURIComponent(item.id)}`;
+    const qrSrc = 'https://api.qrserver.' + 'com/v1/create-qr-code/?size=160x160&margin=0&data=' + encodeURIComponent(scanUrl);
+
+    const singleLabel = `
+      <div class="rim-label-50x30">
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;height:100%">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:2px;border-bottom:1.2px solid #000;padding-bottom:0.5mm">
+            <span style="font-size:10.5pt;font-weight:900;letter-spacing:-0.3px;white-space:nowrap">WZ ${esc(wzCode)}</span>
+            <span style="font-size:7pt;font-weight:800">${esc(axleShort || modeBadge)}</span>
+          </div>
+          <div style="font-size:8pt;font-weight:800;line-height:1.15;margin-top:0.4mm">
+            ${item.productNumber ? `OEM: <span style="font-family:monospace;font-size:8.5pt">${esc(item.productNumber)}</span>` : 'OEM: —'}
+          </div>
+          <div style="font-size:6.8pt;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            ${esc(spec.dimText || item.size || '')} ${spec.etText ? esc(spec.etText) : ''}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto">
+            <span style="border:1.2px solid #000;padding:0.3mm 1.4mm;font-size:8.5pt;font-weight:900;border-radius:2px">${esc(item.location || 'BRAK LOK.')}</span>
+            <span style="font-size:7.5pt;font-weight:800">${esc(modeBadge)}</span>
+          </div>
+        </div>
+        <div style="width:17.5mm;height:17.5mm;flex-shrink:0;display:flex;align-items:center;justify-content:center">
+          <img src="${qrSrc}" alt="QR" style="width:17.5mm;height:17.5mm;display:block">
+        </div>
+      </div>
+    `;
+
+    const repeatCount = (sorted.length >= 2 && copiesPerVariant === 4) ? 2 : copiesPerVariant;
+    for (let i = 0; i < repeatCount; i++) {
+      labelsHtml.push(singleLabel);
+    }
+  });
+
+  closeQuickLabelModal();
+  sheetHost.classList.add('thermal-mode');
+  sheetHost.innerHTML = labelsHtml.join('');
+
+  const imgs = [...sheetHost.querySelectorAll('img')];
+  let loaded = 0;
+  const doPrint = () => {
+    window.print();
+    setTimeout(() => sheetHost.classList.remove('thermal-mode'), 1000);
+  };
+  if (!imgs.length) { doPrint(); return; }
+  imgs.forEach(img => {
+    if (img.complete) {
+      loaded++;
+      if (loaded === imgs.length) doPrint();
+    } else {
+      img.onload = img.onerror = () => {
+        loaded++;
+        if (loaded === imgs.length) doPrint();
+      };
+    }
+  });
+}
+
+(function handleQrRimParam() {
+  const params = new URLSearchParams(window.location.search);
+  const targetRimId = params.get('rimId');
+  if (!targetRimId) return;
+
+  const tryOpen = setInterval(() => {
+    if (Array.isArray(rims) && rims.length) {
+      clearInterval(tryOpen);
+      const found = rims.find(x => x.id === targetRimId);
+      if (found) {
+        document.querySelector('[data-tab="rims"]')?.click();
+        if (typeof openRimEditModal === 'function') openRimEditModal(found.id);
+        showAppToast(`Zeskanowano etykietę: WZ ${found.styling} (${found.location})`);
+      }
+    }
+  }, 400);
+  setTimeout(() => clearInterval(tryOpen), 10000);
+})();
 
 $('#openQuickLabelModalBtn')?.addEventListener('click', openQuickLabelModal);
 $('#closeQuickLabelModal')?.addEventListener('click', closeQuickLabelModal);
@@ -2037,72 +2162,7 @@ $('#printQuickLabelBtn')?.addEventListener('click', () => {
   const list = rims.filter(r => quickLabelSelectedIds.has(r.id));
   printCustomRimLabelA4(list);
 });
-function runDashboardRimSmartSearch(){
-  const inp = $('#dashRimSmartInput');
-  const out = $('#dashRimSmartResult');
-  if(!inp || !out) return;
 
-  const raw = String(inp.value || '').trim();
-  if(!raw){
-    out.innerHTML = '<div style="color:#d6eee8;font-size:13px">Wpisz numer <b>Stylingu</b> (poniżej 7 znaków, np. <code>87</code>) lub <b>numer OEM</b> (dokładnie 7 znaków, np. <code>6753516</code>).</div>';
-    return;
-  }
-
-  const compact = raw.replace(/\s+/g, '');
-  let modeLabel = '';
-  let matches = [];
-
-  if(compact.length === 7){
-    modeLabel = `Szukam po numerze OEM (7 znaków): <b>${esc(compact)}</b>`;
-    const qLower = compact.toLowerCase();
-    matches = (rims || []).filter(r => String(r.productNumber || '').replace(/\s+/g, '').toLowerCase().includes(qLower));
-  } else if(compact.length < 7){
-    const digitsOnly = compact.replace(/\D/g, '');
-    modeLabel = `Szukam po Stylingu (&lt; 7 znaków): <b>${esc(compact)}</b>`;
-    matches = (rims || []).filter(r => {
-      const stRaw = String(r.styling || '').replace(/\s+/g, '').toLowerCase();
-      const stDigits = stRaw.replace(/\D/g, '');
-      if(digitsOnly) return stDigits === digitsOnly;
-      return stRaw === compact.toLowerCase();
-    });
-  } else {
-    modeLabel = `Szukam frazy: <b>${esc(compact)}</b>`;
-    const qLower = compact.toLowerCase();
-    matches = (rims || []).filter(r =>
-      String(r.productNumber || '').toLowerCase().includes(qLower) ||
-      String(r.styling || '').toLowerCase().includes(qLower)
-    );
-  }
-
-  if(!matches.length){
-    out.innerHTML = `<div style="font-size:12px;color:#d6eee8;margin-bottom:4px">${modeLabel}</div><div style="color:#ffd8d6;font-size:13.5px;font-weight:700">Brak pasujących felg w bazie.</div>`;
-    return;
-  }
-
-  const totalQty = matches.reduce((s, x) => s + (Number(x.quantity) || 0), 0);
-  out.innerHTML = `
-    <div style="font-size:12px;color:#d6eee8;margin-bottom:8px">${modeLabel} • Znaleziono pozycji: <b>${matches.length}</b> (łącznie <b>${totalQty} szt.</b>)</div>
-    <div style="display:flex;flex-direction:column;gap:8px">
-      ${matches.map(r => `
-        <div style="border:1.5px solid #d0d7de;border-radius:10px;padding:10px 12px;background:#ffffff;color:#18212b;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <div style="font-size:13.5px;line-height:1.4">
-            <div>
-              <b style="font-size:15px">WZ ${esc(r.styling)}</b>
-              ${r.completeId ? `<span class="badge" style="margin-left:6px;background:#0f5145;color:#fff">${esc(r.completeId)}</span>` : ''}
-              • <b>${esc(String(r.quantity))} szt.</b>
-              • Regał: <span class="badge" style="font-size:14px;font-weight:800">${esc(r.location)}</span>
-            </div>
-            <div style="color:#475467;margin-top:2px">
-              ${esc(r.size || '—')} ${r.productNumber ? `• OEM: <code>${esc(r.productNumber)}</code>` : ''}
-            </div>
-            ${r.notes ? `<div style="color:#66727f;font-size:12px;margin-top:2px">${esc(r.notes)}</div>` : ''}
-          </div>
-          <button type="button" class="btn primary" data-dash-rim-edit="${esc(r.id)}">Edytuj</button>
-        </div>
-      `).join('')}
-    </div>
-  `;
-}
 
 $('#dashQuickAddTireBtn')?.addEventListener('click', () => {
   document.querySelector('.nav button[data-view="tires"]')?.click();
