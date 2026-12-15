@@ -1862,22 +1862,45 @@ function suggestTiresForRims(selectedRims){
   }).join('');
 }
 
-async function renderQuickLabelMatches(){
-  const raw = String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '');
-  if($('#quickLabelStyleInput')) $('#quickLabelStyleInput').value = raw;
-  const box = $('#quickLabelMatches');
-  const printBtn = $('#printQuickLabelBtn');
-  if(!box || !printBtn) return;
+function renderQuickLabelMatches() {
+  const host = $('#quickLabelMatches');
+  if (!host) return;
 
-  quickLabelSelectedIds.clear();
-  quickLabelCatalogItems = [];
-
-  if(!raw){
-    box.innerHTML = '<div style="color:#66727f;font-size:13px">Wpisz cyfry Stylingu (np. <b>87</b> lub <b>666</b>), aby pobrać dane z magazynu i katalogu.</div>';
-    printBtn.style.display = 'none';
-    if($('#quickLabelTiresInput')) $('#quickLabelTiresInput').value = '';
+  const digits = String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '');
+  if (!digits) {
+    host.innerHTML = '<div style="color:#66727f;font-size:13px;padding:6px 0">Wpisz cyfry Stylingu (np. 87 lub 666), aby pobrać dane z magazynu i katalogu.</div>';
+    if (typeof updateSelectedPrintBasket === 'function') updateSelectedPrintBasket();
     return;
   }
+
+  const matched = (rims || []).filter(r => {
+    const stDigits = String(r.styling || '').replace(/\D/g, '');
+    return stDigits === digits;
+  });
+
+  if (!matched.length) {
+    host.innerHTML = `<div style="color:#b42318;font-size:13px;padding:6px 0">Brak w magazynie felg o numerze Styling <b>${esc(digits)}</b>.</div>`;
+    return;
+  }
+
+  // Nie czyścimy quickLabelSelectedIds ani nie zaznaczamy automatycznie — wybierasz ręcznie
+  host.innerHTML = matched.map(r => {
+    const checked = quickLabelSelectedIds.has(r.id) ? 'checked' : '';
+    return `
+      <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid #d0d7de;border-radius:10px;padding:9px 11px;margin-bottom:6px;background:#f8fafb;cursor:pointer">
+        <input type="checkbox" data-ql-id="${esc(r.id)}" ${checked} style="width:18px;height:18px;margin-top:2px">
+        <div style="font-size:13px;line-height:1.35">
+          <div><b>WZ ${esc(r.styling)}</b> • Regał: <span class="badge">${esc(r.location)}</span> • <b>${esc(String(r.quantity))} szt.</b> ${r.completeId ? `<span class="badge">${esc(r.completeId)}</span>` : ''}</div>
+          <div style="color:#475467">${esc(r.size || '—')} ${r.productNumber ? `• OEM: <code>${esc(r.productNumber)}</code>` : ''}</div>
+          ${r.notes ? `<div style="color:#66727f;font-size:12px">${esc(r.notes)}</div>` : ''}
+        </div>
+      </label>
+    `;
+  }).join('');
+
+  if (typeof updateSelectedPrintBasket === 'function') updateSelectedPrintBasket();
+}
+
 
   const stockMatched = rims.filter(r => String(r.styling || '').replace(/\D/g, '') === raw);
   stockMatched.forEach(r => quickLabelSelectedIds.add(r.id));
