@@ -421,6 +421,11 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     </div>
     <div class="field">
       <label>Wpisz sam numer Styling (tylko cyfry, np. 87, 706, 787) *</label>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+  <button type="button" class="btn" style="border-color:#0f5145;color:#0f5145;font-weight:700;font-size:12.5px" onclick="selectSessionRimsForPrint()">🕒 Wczytaj dodane w tej sesji</button>
+  <button type="button" class="btn" style="font-size:12.5px" onclick="quickLabelSelectedIds.clear();renderQuickLabelMatches();updateSelectedPrintBasket()">Wyczyść zaznaczone</button>
+</div>
+<div id="quickLabelBasketBox" style="margin-bottom:10px"></div>
       <input id="quickLabelStyleInput" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="np. 87" autocomplete="off">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
       <div class="field">
@@ -2131,10 +2136,7 @@ $('#quickLabelMatches')?.addEventListener('change', e => {
   updateQuickLabelTiresHint();
   const printBtn = $('#printQuickLabelBtn');
   if(printBtn) printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
-});
-$('#printQuickLabelBtn')?.addEventListener('click', () => {
-  const list = rims.filter(r => quickLabelSelectedIds.has(r.id));
-  printCustomRimLabelA4(list);
+  updateSelectedPrintBasket();
 });
 
 
