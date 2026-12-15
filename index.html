@@ -1900,10 +1900,6 @@ async function renderQuickLabelMatches() {
   if (typeof updateSelectedPrintBasket === 'function') updateSelectedPrintBasket();
 }
 
-  const stockMatched = rims.filter(r => String(r.styling || '').replace(/\D/g, '') === raw);
-  stockMatched.forEach(r => quickLabelSelectedIds.add(r.id));
-
-
 function openQuickLabelModal(){
   const modal = $('#quickLabelModal');
   const inp = $('#quickLabelStyleInput');
