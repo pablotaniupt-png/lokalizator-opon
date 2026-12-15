@@ -2125,17 +2125,35 @@ function printRimThermalLabel50x30(selectedRims) {
 
   const tryOpen = setInterval(() => {
     if (Array.isArray(rims) && rims.length) {
+      const found = rims.find(x => String(x.id) === String(targetRimId));
+      if (!found) return;
       clearInterval(tryOpen);
-      const found = rims.find(x => x.id === targetRimId);
-      if (found) {
-        document.querySelector('[data-tab="rims"]')?.click();
-        if (typeof openRimEditModal === 'function') openRimEditModal(found.id);
+
+      // 1. Przełączamy widok na zakładkę Felgi (szukamy przycisku zakładki po atrybucie lub tekście)
+      const rimTabBtn = document.querySelector('[data-view="rims"], [data-tab="rims"], #tabRimsBtn') ||
+        [...document.querySelectorAll('button, .tab')].find(b => /felgi/i.test(b.textContent) && b.offsetParent !== null);
+      if (rimTabBtn) rimTabBtn.click();
+
+      // 2. Otwieramy okno edycji dokładnie tej felgi (gdzie jest też przycisk Usuń wpis / zmniejsz ilość)
+      setTimeout(() => {
+        const editBtn = document.querySelector(`[data-rim-edit="${CSS.escape(found.id)}"]`);
+        if (editBtn) {
+          editBtn.click();
+        } else if (typeof openRimEdit === 'function') {
+          openRimEdit(found.id);
+        } else if (typeof openRimModal === 'function') {
+          openRimModal(found);
+        }
         showAppToast(`Zeskanowano etykietę: WZ ${found.styling} (${found.location})`);
-      }
+
+        // Czyścimy ?rimId z paska adresu, aby po zamknięciu okna nie otwierało się ponownie przy F5
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }, 250);
     }
   }, 400);
-  setTimeout(() => clearInterval(tryOpen), 10000);
+  setTimeout(() => clearInterval(tryOpen), 12000);
 })();
+
 
 $('#openQuickLabelModalBtn')?.addEventListener('click', openQuickLabelModal);
 $('#closeQuickLabelModal')?.addEventListener('click', closeQuickLabelModal);
