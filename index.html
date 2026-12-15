@@ -1903,66 +1903,6 @@ async function renderQuickLabelMatches() {
   const stockMatched = rims.filter(r => String(r.styling || '').replace(/\D/g, '') === raw);
   stockMatched.forEach(r => quickLabelSelectedIds.add(r.id));
 
-  if(stockMatched.length){
-    box.innerHTML = renderQuickLabelListHtml(stockMatched) + '<div style="color:#66727f;font-size:12px;padding:4px 2px">Sprawdzam dodatkowe warianty w katalogu…</div>';
-    updateQuickLabelTiresHint();
-    printBtn.style.display = 'inline-flex';
-    printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
-  } else {
-    box.innerHTML = '<div style="color:#66727f;font-size:13px">Szukam w katalogu dla <b>WZ ' + esc(raw) + '</b>…</div>';
-    printBtn.style.display = 'none';
-  }
-
-  try{
-    const res = await jsonp({ action: 'lookupStyling', styling: raw });
-    if(String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '') !== raw) return;
-
-    const targetDigits = String(raw || '').replace(/\D/g, '');
-const catRaw = (Array.isArray(res?.items) ? res.items : (Array.isArray(res?.matches) ? res.matches : []))
-  .filter(m => String(m.styling || '').replace(/\D/g, '') === targetDigits);
-const existingOems = new Set(stockMatched.map(x => String(x.productNumber || '').trim().toUpperCase()).filter(Boolean));
-
-    quickLabelCatalogItems = catRaw
-      .filter(m => String(m.styling || '').replace(/\D/g, '') === raw)
-      .filter(m => {
-        const oem = String(m.productNumber || '').trim().toUpperCase();
-        return !oem || !existingOems.has(oem);
-      })
-      .map((m, idx) => normalizeRim({
-        id: 'cat_' + raw + '_' + idx,
-        completeId: '',
-        styling: m.styling || raw,
-        size: m.size || '',
-        productNumber: m.productNumber || '',
-        quantity: 1,
-        location: '',
-        notes: m.notes || ''
-      }));
-
-    if(!stockMatched.length && quickLabelCatalogItems.length){
-      quickLabelCatalogItems.forEach(item => quickLabelSelectedIds.add(item.id));
-    }
-
-    const combined = [...stockMatched, ...quickLabelCatalogItems];
-    if(!combined.length){
-      box.innerHTML = `<div style="color:#b42318;font-size:13px">Brak danych w magazynie i w katalogu dla <b>WZ ${esc(raw)}</b>.</div>`;
-      printBtn.style.display = 'none';
-      if($('#quickLabelTiresInput')) $('#quickLabelTiresInput').value = '';
-      return;
-    }
-
-    box.innerHTML = renderQuickLabelListHtml(combined);
-    updateQuickLabelTiresHint();
-    printBtn.style.display = 'inline-flex';
-    printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
-  } catch(err){
-    if(!stockMatched.length){
-      box.innerHTML = `<div style="color:#b42318;font-size:13px">Nie znaleziono na magazynie (błąd odczytu katalogu).</div>`;
-    } else {
-      box.innerHTML = renderQuickLabelListHtml(stockMatched);
-    }
-  }
-}
 
 function openQuickLabelModal(){
   const modal = $('#quickLabelModal');
