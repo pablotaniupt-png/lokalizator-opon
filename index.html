@@ -2128,6 +2128,59 @@ $('#quickLabelStyleInput')?.addEventListener('keydown', e => {
     if(list.length) printCustomRimLabelA4(list);
   }
 });
+  window.updateSelectedPrintBasket = function() {
+  const box = document.getElementById('quickLabelBasketBox');
+  if (!box) return;
+  const selectedList = (rims || []).filter(r => quickLabelSelectedIds.has(r.id));
+
+  const btnA4 = $('#printQuickLabelBtn');
+  if (btnA4) btnA4.textContent = `🖨 Drukuj A4 (${selectedList.length})`;
+  const btn50 = $('#printQuickLabel50x30Btn');
+  if (btn50) btn50.textContent = `🏷️ Drukuj 50×30 mm (${selectedList.length})`;
+
+  if (!selectedList.length) {
+    box.innerHTML = '';
+    return;
+  }
+
+  box.innerHTML = `
+    <div style="background:#f0f7f5;border:1px solid #99c7bc;border-radius:8px;padding:8px 10px;font-size:12.5px">
+      <div style="font-weight:800;color:#0f5145;margin-bottom:4px">Wybrane do druku z różnych wzorów (${selectedList.length}):</div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px">
+        ${selectedList.map(r => `
+          <span class="badge" style="background:#fff;border:1px solid #99c7bc;color:#18212b;display:inline-flex;align-items:center;gap:4px">
+            WZ ${esc(r.styling)} (${esc(r.location)})
+            <button type="button" style="border:none;background:none;color:#b42318;font-weight:900;cursor:pointer;padding:0 2px" onclick="quickLabelSelectedIds.delete('${esc(r.id)}');renderQuickLabelMatches();updateSelectedPrintBasket()">×</button>
+          </span>
+        `).join('')}
+      </div>
+    </div>
+  `;
+};
+
+window.selectSessionRimsForPrint = function() {
+  let sessionIds = [];
+  try {
+    const raw = JSON.parse(sessionStorage.getItem('session_added_items') || '{}');
+    if (Array.isArray(raw.rim)) sessionIds = raw.rim;
+  } catch (e) {}
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const matched = (rims || []).filter(r =>
+    sessionIds.includes(r.id) || String(r.createdAt || '').startsWith(todayIso)
+  );
+
+  if (!matched.length) {
+    showAppToast('Brak nowych felg dodanych w dzisiejszej sesji.', 'info');
+    return;
+  }
+
+  matched.forEach(r => quickLabelSelectedIds.add(r.id));
+  if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
+  updateSelectedPrintBasket();
+  showAppToast(`Wczytano ${matched.length} pozycji z bieżącej sesji!`);
+};
+
 $('#quickLabelMatches')?.addEventListener('change', e => {
   const cb = e.target.closest('[data-ql-id]');
   if(!cb) return;
