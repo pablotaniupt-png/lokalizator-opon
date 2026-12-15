@@ -2060,7 +2060,7 @@ function printRimThermalLabel50x30(selectedRims) {
 
   const mode = $('#quickLabelMode')?.value || 'SZTUKA';
   const copiesPerVariant = Math.max(1, Math.min(4, Number($('#quickLabelCopies')?.value) || 1));
-  const modeBadge = mode === 'KOMPLET' ? 'KPL' : (mode === 'PARA' ? 'PARA' : '1 SZT');
+  const modeBadge = mode === 'KOMPLET' ? 'KOMPLET' : (mode === 'PARA' ? 'PARA' : '1 SZT.');
 
   const sorted = [...selectedRims].sort((a, b) => {
     const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
@@ -2068,36 +2068,31 @@ function printRimThermalLabel50x30(selectedRims) {
     return aF - bF;
   });
 
-  const baseUrl = window.location.origin + window.location.pathname;
   const labelsHtml = [];
 
   sorted.forEach(item => {
     const wzCode = String(item.styling || '').replace(/^styling\s*/i, '').trim() || '—';
     const spec = typeof parseAxleSpec === 'function' ? parseAxleSpec(item) : { axleLabel: '', dimText: item.size || '', etText: '' };
     const axleShort = /prz[oó]d/i.test(spec.axleLabel) ? 'PRZÓD' : (/ty[lł]/i.test(spec.axleLabel) ? 'TYŁ' : '');
-    const scanUrl = `${baseUrl}?rimId=${encodeURIComponent(item.id)}`;
-    const qrSrc = 'https://api.qrserver.' + 'com/v1/create-qr-code/?size=160x160&margin=0&data=' + encodeURIComponent(scanUrl);
+    const topRightTag = [axleShort, modeBadge].filter(Boolean).join(' • ');
 
     const singleLabel = `
       <div class="rim-label-50x30">
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;height:100%">
-          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:2px;border-bottom:1.2px solid #000;padding-bottom:0.5mm">
-            <span style="font-size:10.5pt;font-weight:900;letter-spacing:-0.3px;white-space:nowrap">WZ ${esc(wzCode)}</span>
-            <span style="font-size:7pt;font-weight:800">${esc(axleShort || modeBadge)}</span>
+        <div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:4px;border-bottom:1.5px solid #000;padding-bottom:0.8mm">
+            <span style="font-size:13pt;font-weight:950;letter-spacing:-0.3px;line-height:1">WZ ${esc(wzCode)}</span>
+            <span style="font-size:7.5pt;font-weight:800;white-space:nowrap">${esc(topRightTag)}</span>
           </div>
-          <div style="font-size:8pt;font-weight:800;line-height:1.15;margin-top:0.4mm">
-            ${item.productNumber ? `OEM: <span style="font-family:monospace;font-size:8.5pt">${esc(item.productNumber)}</span>` : 'OEM: —'}
+          <div style="font-size:9.5pt;font-weight:800;line-height:1.15">
+            ${item.productNumber ? `OEM: <span style="font-family:monospace;font-size:10pt">${esc(item.productNumber)}</span>` : 'OEM: —'}
           </div>
-          <div style="font-size:6.8pt;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          <div style="font-size:8pt;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
             ${esc(spec.dimText || item.size || '')} ${spec.etText ? esc(spec.etText) : ''}
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto">
-            <span style="border:1.2px solid #000;padding:0.3mm 1.4mm;font-size:8.5pt;font-weight:900;border-radius:2px">${esc(item.location || 'BRAK LOK.')}</span>
-            <span style="font-size:7.5pt;font-weight:800">${esc(modeBadge)}</span>
+            <span style="border:1.5px solid #000;padding:0.4mm 2mm;font-size:9.5pt;font-weight:900;border-radius:2px">${esc(item.location || 'BRAK LOK.')}</span>
+            <span style="font-size:8pt;font-weight:800">${esc(String(item.quantity))} szt.</span>
           </div>
-        </div>
-        <div style="width:17.5mm;height:17.5mm;flex-shrink:0;display:flex;align-items:center;justify-content:center">
-          <img src="${qrSrc}" alt="QR" style="width:17.5mm;height:17.5mm;display:block">
         </div>
       </div>
     `;
@@ -2112,62 +2107,10 @@ function printRimThermalLabel50x30(selectedRims) {
   sheetHost.classList.add('thermal-mode');
   sheetHost.innerHTML = labelsHtml.join('');
 
-  const imgs = [...sheetHost.querySelectorAll('img')];
-  let loaded = 0;
-  const doPrint = () => {
-    window.print();
-    setTimeout(() => sheetHost.classList.remove('thermal-mode'), 1000);
-  };
-  if (!imgs.length) { doPrint(); return; }
-  imgs.forEach(img => {
-    if (img.complete) {
-      loaded++;
-      if (loaded === imgs.length) doPrint();
-    } else {
-      img.onload = img.onerror = () => {
-        loaded++;
-        if (loaded === imgs.length) doPrint();
-      };
-    }
-  });
+  window.print();
+  setTimeout(() => sheetHost.classList.remove('thermal-mode'), 1000);
 }
 
-(function handleQrRimParam() {
-  const params = new URLSearchParams(window.location.search);
-  const targetRimId = params.get('rimId');
-  if (!targetRimId) return;
-
-  const tryOpen = setInterval(() => {
-    if (Array.isArray(rims) && rims.length) {
-      const found = rims.find(x => String(x.id) === String(targetRimId));
-      if (!found) return;
-      clearInterval(tryOpen);
-
-      // 1. Przełączamy na zakładkę Felgi (szukamy dowolnego przycisku nawigacji od felg)
-      const navBtns = [...document.querySelectorAll('button, a, [role="tab"]')];
-      const rimNav = navBtns.find(el =>
-        el.dataset.tab === 'rims' ||
-        el.dataset.view === 'rims' ||
-        el.id === 'navRims' ||
-        /^\s*felgi\s*$/i.test(el.textContent)
-      );
-      if (rimNav) rimNav.click();
-
-      // 2. Wywołujemy bezpośrednio okno edycji felgi po jej ID
-      setTimeout(() => {
-        if (typeof openRimModal === 'function') openRimModal(found);
-        else if (typeof editRim === 'function') editRim(found.id);
-        else {
-          const btn = document.querySelector(`[data-rim-edit="${found.id}"], [data-dash-rim-edit="${found.id}"]`);
-          if (btn) btn.click();
-        }
-        showAppToast(`Zeskanowano QR: WZ ${found.styling} • ${found.location} (${found.quantity} szt.)`);
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }, 300);
-    }
-  }, 300);
-  setTimeout(() => clearInterval(tryOpen), 15000);
-})();
 $('#openQuickLabelModalBtn')?.addEventListener('click', openQuickLabelModal);
 $('#closeQuickLabelModal')?.addEventListener('click', closeQuickLabelModal);
 $('#cancelQuickLabelBtn')?.addEventListener('click', closeQuickLabelModal);
