@@ -2129,32 +2129,31 @@ function printRimThermalLabel50x30(selectedRims) {
       if (!found) return;
       clearInterval(tryOpen);
 
-      // 1. Przełączamy widok na zakładkę Felgi (szukamy przycisku zakładki po atrybucie lub tekście)
-      const rimTabBtn = document.querySelector('[data-view="rims"], [data-tab="rims"], #tabRimsBtn') ||
-        [...document.querySelectorAll('button, .tab')].find(b => /felgi/i.test(b.textContent) && b.offsetParent !== null);
-      if (rimTabBtn) rimTabBtn.click();
+      // 1. Przełączamy na zakładkę Felgi (szukamy dowolnego przycisku nawigacji od felg)
+      const navBtns = [...document.querySelectorAll('button, a, [role="tab"]')];
+      const rimNav = navBtns.find(el =>
+        el.dataset.tab === 'rims' ||
+        el.dataset.view === 'rims' ||
+        el.id === 'navRims' ||
+        /^\s*felgi\s*$/i.test(el.textContent)
+      );
+      if (rimNav) rimNav.click();
 
-      // 2. Otwieramy okno edycji dokładnie tej felgi (gdzie jest też przycisk Usuń wpis / zmniejsz ilość)
+      // 2. Wywołujemy bezpośrednio okno edycji felgi po jej ID
       setTimeout(() => {
-        const editBtn = document.querySelector(`[data-rim-edit="${CSS.escape(found.id)}"]`);
-        if (editBtn) {
-          editBtn.click();
-        } else if (typeof openRimEdit === 'function') {
-          openRimEdit(found.id);
-        } else if (typeof openRimModal === 'function') {
-          openRimModal(found);
+        if (typeof openRimModal === 'function') openRimModal(found);
+        else if (typeof editRim === 'function') editRim(found.id);
+        else {
+          const btn = document.querySelector(`[data-rim-edit="${found.id}"], [data-dash-rim-edit="${found.id}"]`);
+          if (btn) btn.click();
         }
-        showAppToast(`Zeskanowano etykietę: WZ ${found.styling} (${found.location})`);
-
-        // Czyścimy ?rimId z paska adresu, aby po zamknięciu okna nie otwierało się ponownie przy F5
+        showAppToast(`Zeskanowano QR: WZ ${found.styling} • ${found.location} (${found.quantity} szt.)`);
         window.history.replaceState({}, document.title, window.location.pathname);
-      }, 250);
+      }, 300);
     }
-  }, 400);
-  setTimeout(() => clearInterval(tryOpen), 12000);
+  }, 300);
+  setTimeout(() => clearInterval(tryOpen), 15000);
 })();
-
-
 $('#openQuickLabelModalBtn')?.addEventListener('click', openQuickLabelModal);
 $('#closeQuickLabelModal')?.addEventListener('click', closeQuickLabelModal);
 $('#cancelQuickLabelBtn')?.addEventListener('click', closeQuickLabelModal);
