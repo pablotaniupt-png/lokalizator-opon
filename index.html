@@ -373,20 +373,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 <div class="actions"><button type="button" class="btn" id="cancel">Anuluj</button><button class="btn primary save-main" type="submit">Zapisz zmiany</button></div>
 </form></div></div>
-
-<div class="modal" id="rimModal"><div class="modal-box"><div class="modal-head"><h3 id="rimModalTitle">Edytuj wpis felg</h3><button class="close" id="closeRimModal" type="button">×</button></div>
-<form id="rimForm"><input type="hidden" id="editRimId">
-<div class="form-grid">
-<div class="field full"><label>ID Kompletu <span class="label" style="display:inline">(opcjonalnie)</span></label><input id="rimCompleteId" placeholder="np. KOMP-202611111946"></div>
-<div class="field"><label>Styling</label><input id="rimStyling"></div>
-<div class="field"><label>Rozmiar</label><input id="rimSize" placeholder="np. 8,5JX19 ET:46"></div>
-<div class="field"><label>Numer OEM (maks. 7 znaków: litery i cyfry)</label><input id="rimProduct" inputmode="text" autocapitalize="characters" maxlength="7" pattern="[A-Za-z0-9]{1,7}" placeholder="np. 5A73074"></div>
-<div class="field"><label>Ilość *</label><input id="rimQuantity" type="number" min="1" step="1" required></div>
-<div class="field"><label>Lokalizacja *</label><input id="rimLocation" list="rimLocationSuggestions" required></div>
-<div class="field full"><label>Uwagi</label><textarea id="rimNotes" rows="3"></textarea></div>
-</div>
-<div class="actions"><button type="button" class="btn" id="cancelRim">Anuluj</button><button class="btn primary save-main" type="submit">Zapisz zmiany</button></div>
-</form></div></div>
 <div class="modal" id="completeMixModal">
   <div class="modal-box" style="width:min(540px,100%)">
     <div class="modal-head">
