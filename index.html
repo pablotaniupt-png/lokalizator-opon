@@ -450,8 +450,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     <div id="quickLabelMatches" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto"></div>
     <div class="actions" style="margin-top:16px">
       <button type="button" class="btn" id="cancelQuickLabelBtn">Zamknij</button>
-      <button type="button" class="btn primary save-main" id="printQuickLabelBtn" style="display:none">🖨 Drukuj etykietę A4</button><button type="button" class="btn" style="border-color:#0f5145;color:#0f5145;font-weight:700" onclick="printRimThermalLabel50x30(rims.filter(r => quickLabelSelectedIds.has(r.id)))">🏷️ Drukuj 50×30 mm (QR)</button>
-
+     <button type="button" class="btn primary" id="printQuickLabelBtn" onclick="printCustomRimLabelA4(rims.filter(r => quickLabelSelectedIds.has(r.id)))">🖨 Drukuj A4 (0)</button>
+<button type="button" class="btn" id="printQuickLabel50x30Btn" style="border-color:#0f5145;color:#0f5145;font-weight:700" onclick="printRimThermalLabel50x30(rims.filter(r => quickLabelSelectedIds.has(r.id)))">🏷️ Drukuj 50×30 mm (0)</button>
     </div>
   </div>
 </div>
@@ -2140,15 +2140,12 @@ window.selectSessionRimsForPrint = function() {
 
 $('#quickLabelMatches')?.addEventListener('change', e => {
   const cb = e.target.closest('[data-ql-id]');
-  if(!cb) return;
-  if(cb.checked) quickLabelSelectedIds.add(cb.dataset.qlId);
+  if (!cb) return;
+  if (cb.checked) quickLabelSelectedIds.add(cb.dataset.qlId);
   else quickLabelSelectedIds.delete(cb.dataset.qlId);
-  updateQuickLabelTiresHint();
-  const printBtn = $('#printQuickLabelBtn');
-  if(printBtn) printBtn.textContent = `🖨 Drukuj etykietę A4 (${quickLabelSelectedIds.size})`;
-  updateSelectedPrintBasket();
+  if (typeof updateQuickLabelTiresHint === 'function') updateQuickLabelTiresHint();
+  if (typeof updateSelectedPrintBasket === 'function') updateSelectedPrintBasket();
 });
-
 
 $('#dashQuickAddTireBtn')?.addEventListener('click', () => {
   document.querySelector('.nav button[data-view="tires"]')?.click();
