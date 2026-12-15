@@ -340,7 +340,14 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="actions"><button type="button" class="btn" id="cancel">Anuluj</button><button class="btn primary save-main" type="submit">Zapisz zmiany</button></div>
 </form></div></div>
 
-<div class="modal" id="rimModal"><div class="modal-box"><div class="modal-head"><h3 id="rimModalTitle">Edytuj wpis felg</h3><button class="close" id="closeRimModal" type="button">×</button></div>
+<div class="actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+  <button type="button" class="btn danger" id="deleteRimInModalBtn" onclick="deleteRimFromEditModal()">🗑️ Usuń wpis</button>
+  <div style="display:flex;gap:8px">
+    <button type="button" class="btn" id="cancelRim">Anuluj</button>
+    <button type="submit" class="btn primary save-main">Zapisz zmiany</button>
+  </div>
+</div>
+
 <form id="rimForm"><input type="hidden" id="editRimId">
 <div class="form-grid">
 <div class="field full"><label>ID Kompletu <span class="label" style="display:inline">(opcjonalnie)</span></label><input id="rimCompleteId" placeholder="np. KOMP-202611111946"></div>
@@ -351,8 +358,15 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="field"><label>Lokalizacja *</label><input id="rimLocation" list="rimLocationSuggestions" required></div>
 <div class="field full"><label>Uwagi</label><textarea id="rimNotes" rows="3"></textarea></div>
 </div>
-<div class="actions"><button type="button" class="btn" id="cancelRim">Anuluj</button><button class="btn primary save-main" type="submit">Zapisz zmiany</button></div>
+<div class="actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+  <button type="button" class="btn danger" id="deleteRimInModalBtn" onclick="deleteRimFromEditModal()">🗑️ Usuń wpis</button>
+  <div style="display:flex;gap:8px">
+    <button type="button" class="btn" id="cancelRim">Anuluj</button>
+    <button type="submit" class="btn primary save-main">Zapisz zmiany</button>
+  </div>
+</div>
 </form></div></div>
+
 
 
 <div class="modal" id="modal"><div class="modal-box"><div class="modal-head"><h3 id="modalTitle">Dodaj oponę</h3><button class="close" id="closeModal">×</button></div>
