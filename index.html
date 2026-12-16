@@ -3153,13 +3153,7 @@ window.removeWantedRim = async function(id) {
     showAppToast('Błąd usuwania: ' + err.message, 'error');
   }
 };
-document.addEventListener('click', e => {
-  const btn = e.target.closest('[data-rim-listing]');
-  if (btn && typeof openRimListingGenerator === 'function') {
-    openRimListingGenerator(btn.dataset.rimListing);
-  }
-});
-// 1. Obsługa otwierania i zamykania okna Etykiet
+
 document.addEventListener('click', e => {
   if (e.target.closest('#openQuickLabelModalBtn')) {
     const m = document.getElementById('quickLabelModal');
@@ -3168,21 +3162,20 @@ document.addEventListener('click', e => {
   if (e.target.closest('#closeQuickLabelModal, #cancelQuickLabelBtn')) {
     document.getElementById('quickLabelModal')?.classList.remove('open');
   }
-  // 2. Obsługa przycisku Ogłoszenie przy feldze
   const listBtn = e.target.closest('[data-rim-listing]');
   if (listBtn && typeof openRimListingGenerator === 'function') {
     openRimListingGenerator(listBtn.dataset.rimListing);
   }
-  // 3. Obsługa przycisku Poszukiwane
   if (e.target.closest('#wantedRimsBtn') && typeof openWantedRimsModal === 'function') {
     openWantedRimsModal();
   }
 });
 
-// Upewniamy się, że wyszukiwarka Stylingu w oknie etykiet reaguje na wpisywanie
 document.getElementById('quickLabelStyleInput')?.addEventListener('input', () => {
   if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
 });
+</script>
+
 <datalist id="locationSuggestions"></datalist>
 <datalist id="rimLocationSuggestions"></datalist>
 <div class="modal" id="rimHistoryModal" onclick="if(event.target===this)this.classList.remove('open')">
@@ -3197,7 +3190,7 @@ document.getElementById('quickLabelStyleInput')?.addEventListener('input', () =>
     </div>
   </div>
 </div>
-   
+
 <div class="modal" id="listingModal" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="modal-box" style="width:min(680px,100%)">
     <div class="modal-head">
@@ -3234,10 +3227,10 @@ document.getElementById('quickLabelStyleInput')?.addEventListener('input', () =>
 <div class="modal" id="wantedRimsModal" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="modal-box" style="width:min(680px,100%)">
     <div class="modal-head">
-      <h3>🔔 Radar brakujących felg (OLX / Allegro)</h3>
+      <h3>🔔 Radar brakujących felg (OLX / Kleinanzeigen)</h3>
       <button class="close" type="button" onclick="document.getElementById('wantedRimsModal').classList.remove('open')">×</button>
     </div>
-    <p class="label" style="margin-top:0">Dodaj brakującą felgę (np. <b>Styling 238 przód</b> i numer OEM <b>6775405</b>). Skrypt sprawdza OLX co 2 godz. i wysyła nowe oferty na e-mail.</p>
+    <p class="label" style="margin-top:0">Dodaj brakującą felgę (np. <b>Styling 238 przód</b> i numer OEM <b>6775405</b>). Skrypt sprawdza OLX i Kleinanzeigen co 2 godz. i wysyła nowe oferty na e-mail.</p>
     <div class="form-grid" style="margin-bottom:14px">
       <div class="field">
         <label>Opis felgi (dla Ciebie)</label>
@@ -3246,6 +3239,14 @@ document.getElementById('quickLabelStyleInput')?.addEventListener('input', () =>
       <div class="field">
         <label>Fraza szukana (OEM lub Styling) *</label>
         <input id="wantedRimQuery" placeholder="np. 6775405 lub styling 238">
+      </div>
+      <div class="field full">
+        <label>Czego dokładnie szukasz?</label>
+        <select id="wantedRimQtyMode">
+          <option value="SINGLE" selected>Pojedyncza sztuka / para (odrzuca pełne komplety)</option>
+          <option value="SET">Tylko komplet (4 szt.)</option>
+          <option value="ALL">Dowolna ilość (wszystkie oferty)</option>
+        </select>
       </div>
       <div class="field full" style="flex-direction:row;justify-content:flex-end">
         <button type="button" class="btn primary" id="addWantedRimBtn" onclick="submitNewWantedRim()">+ Dodaj do radaru</button>
@@ -3257,6 +3258,10 @@ document.getElementById('quickLabelStyleInput')?.addEventListener('input', () =>
     </div>
   </div>
 </div>
+
+<div id="printLabelSheet"></div>
+</body>
+</html>
 
   <div id="printLabelSheet"></div>
 </script>
