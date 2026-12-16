@@ -3172,7 +3172,84 @@ document.addEventListener('click', e => {
 document.getElementById('quickLabelStyleInput')?.addEventListener('input', () => {
   if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
 });
+</script>
+<script>
+document.addEventListener('click', function(e) {
+  // 1. Etykiety felg
+  if (e.target.closest('#openQuickLabelModalBtn')) {
+    const m = document.getElementById('quickLabelModal');
+    if (m) {
+      m.classList.add('open');
+      m.style.display = 'flex';
+      if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
+    }
+  }
+  if (e.target.closest('#closeQuickLabelModal, #cancelQuickLabelBtn')) {
+    const m = document.getElementById('quickLabelModal');
+    if (m) { m.classList.remove('open'); m.style.display = 'none'; }
+  }
 
+  // 2. Generator ogłoszeń
+  const listBtn = e.target.closest('[data-rim-listing]');
+  if (listBtn) {
+    const m = document.getElementById('listingModal');
+    if (typeof openRimListingGenerator === 'function') {
+      openRimListingGenerator(listBtn.dataset.rimListing);
+    }
+    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
+  }
+
+  // 3. Poszukiwane felgi (Radar)
+  if (e.target.closest('#wantedRimsBtn')) {
+    const m = document.getElementById('wantedRimsModal');
+    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
+    if (typeof openWantedRimsModal === 'function') openWantedRimsModal();
+  }
+});
+<script>
+document.addEventListener('click', function(e) {
+  // 1. Etykiety felg
+  if (e.target.closest('#openQuickLabelModalBtn')) {
+    const m = document.getElementById('quickLabelModal');
+    if (m) {
+      m.classList.add('open');
+      m.style.display = 'flex';
+      if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
+    }
+  }
+  if (e.target.closest('#closeQuickLabelModal, #cancelQuickLabelBtn')) {
+    const m = document.getElementById('quickLabelModal');
+    if (m) { m.classList.remove('open'); m.style.display = 'none'; }
+  }
+
+  // 2. Generator ogłoszeń
+  const listBtn = e.target.closest('[data-rim-listing]');
+  if (listBtn) {
+    const m = document.getElementById('listingModal');
+    if (typeof openRimListingGenerator === 'function') {
+      openRimListingGenerator(listBtn.dataset.rimListing);
+    }
+    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
+  }
+
+  // 3. Poszukiwane felgi (Radar)
+  if (e.target.closest('#wantedRimsBtn')) {
+    const m = document.getElementById('wantedRimsModal');
+    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
+    if (typeof openWantedRimsModal === 'function') openWantedRimsModal();
+  }
+});
+</script>
+<script>
+document.addEventListener('click', function(e) {
+  if (e.target.closest('.modal .close, .modal .btn')) {
+    const btn = e.target.closest('button');
+    if (btn && /^(×|Zamknij|Anuluj)$/i.test(btn.textContent.trim())) {
+      const modal = btn.closest('.modal');
+      if (modal) { modal.classList.remove('open'); modal.style.display = 'none'; }
+    }
+  }
+});
 </script>
 
 <datalist id="locationSuggestions"></datalist>
