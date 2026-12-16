@@ -3155,17 +3155,35 @@ window.removeWantedRim = async function(id) {
 document.addEventListener('click', e => {
   if (e.target.closest('#openQuickLabelModalBtn')) {
     const m = document.getElementById('quickLabelModal');
-    if (m) { m.classList.add('open'); if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches(); }
+    if (m) {
+      m.classList.add('open');
+      m.style.display = 'flex';
+      if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
+    }
+    return;
   }
-  if (e.target.closest('#closeQuickLabelModal, #cancelQuickLabelBtn')) {
-    document.getElementById('quickLabelModal')?.classList.remove('open');
+  if (e.target.closest('#wantedRimsBtn')) {
+    const m = document.getElementById('wantedRimsModal');
+    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
+    if (typeof window.openWantedRimsModal === 'function') window.openWantedRimsModal();
+    return;
   }
   const listBtn = e.target.closest('[data-rim-listing]');
-  if (listBtn && typeof openRimListingGenerator === 'function') {
-    openRimListingGenerator(listBtn.dataset.rimListing);
+  if (listBtn) {
+    const m = document.getElementById('listingModal');
+    if (typeof openRimListingGenerator === 'function') {
+      openRimListingGenerator(listBtn.dataset.rimListing);
+    }
+    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
+    return;
   }
-  if (e.target.closest('#wantedRimsBtn') && typeof openWantedRimsModal === 'function') {
-    openWantedRimsModal();
+  const closeBtn = e.target.closest('.modal .close, #cancelQuickLabelBtn, #listingModal .btn, #wantedRimsModal .btn');
+  if (closeBtn && /^(×|Zamknij|Anuluj)$/i.test(closeBtn.textContent.trim())) {
+    const modal = closeBtn.closest('.modal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.style.display = 'none';
+    }
   }
 });
 
@@ -3173,6 +3191,7 @@ document.getElementById('quickLabelStyleInput')?.addEventListener('input', () =>
   if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
 });
 </script>
+
 <script>
 document.addEventListener('click', function(e) {
   // 1. Etykiety felg
@@ -3207,136 +3226,6 @@ document.addEventListener('click', function(e) {
   }
 });
 <script>
-document.addEventListener('click', function(e) {
-  // 1. Etykiety felg
-  if (e.target.closest('#openQuickLabelModalBtn')) {
-    const m = document.getElementById('quickLabelModal');
-    if (m) {
-      m.classList.add('open');
-      m.style.display = 'flex';
-      if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
-    }
-  }
-  if (e.target.closest('#closeQuickLabelModal, #cancelQuickLabelBtn')) {
-    const m = document.getElementById('quickLabelModal');
-    if (m) { m.classList.remove('open'); m.style.display = 'none'; }
-  }
-
-  // 2. Generator ogłoszeń
-  const listBtn = e.target.closest('[data-rim-listing]');
-  if (listBtn) {
-    const m = document.getElementById('listingModal');
-    if (typeof openRimListingGenerator === 'function') {
-      openRimListingGenerator(listBtn.dataset.rimListing);
-    }
-    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
-  }
-
-  // 3. Poszukiwane felgi (Radar)
-  if (e.target.closest('#wantedRimsBtn')) {
-    const m = document.getElementById('wantedRimsModal');
-    if (m) { m.classList.add('open'); m.style.display = 'flex'; }
-    if (typeof openWantedRimsModal === 'function') openWantedRimsModal();
-  }
-});
-</script>
-<script>
-document.addEventListener('click', function(e) {
-  if (e.target.closest('.modal .close, .modal .btn')) {
-    const btn = e.target.closest('button');
-    if (btn && /^(×|Zamknij|Anuluj)$/i.test(btn.textContent.trim())) {
-      const modal = btn.closest('.modal');
-      if (modal) { modal.classList.remove('open'); modal.style.display = 'none'; }
-    }
-  }
-});
-</script>
-
-<datalist id="locationSuggestions"></datalist>
-<datalist id="rimLocationSuggestions"></datalist>
-
-<div class="modal" id="rimHistoryModal" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="modal-box" style="width:min(760px,100%)">
-    <div class="modal-head">
-      <h3>🕒 Historia wydań i usunięć felg (ostatnie 14 dni)</h3>
-      <button class="close" id="closeRimHistoryModal" type="button" onclick="document.getElementById('rimHistoryModal').classList.remove('open')">×</button>
-    </div>
-    <div id="rimHistoryList" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
-    <div class="actions" style="margin-top:16px">
-      <button type="button" class="btn" id="cancelRimHistoryBtn" onclick="document.getElementById('rimHistoryModal').classList.remove('open')">Zamknij</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="listingModal" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="modal-box" style="width:min(680px,100%)">
-    <div class="modal-head">
-      <h3>📋 Generator ogłoszenia (OLX / FB Marketplace)</h3>
-      <button class="close" type="button" onclick="document.getElementById('listingModal').classList.remove('open')">×</button>
-    </div>
-    <div class="form-grid">
-      <div class="field full">
-        <label>Tytuł ogłoszenia <span id="listingTitleLen" class="label" style="display:inline">(0/70 znaków)</span></label>
-        <div style="display:flex;gap:8px">
-          <input id="listingTitleInput" style="flex:1;font-weight:700" oninput="document.getElementById('listingTitleLen').textContent='('+this.value.length+'/70 znaków)'">
-          <button type="button" class="btn primary" id="copyListingTitleBtn" onclick="(function(){var el=document.getElementById('listingTitleInput');el.select();navigator.clipboard?.writeText(el.value);if(typeof showAppToast==='function')showAppToast('Skopiowano tytuł ogłoszenia!');})()">Kopiuj tytuł</button>
-        </div>
-      </div>
-      <div class="field full">
-        <label>Treść ogłoszenia (możesz dowolnie dopisać cenę, stan lub wysyłkę przed skopiowaniem)</label>
-        <textarea id="listingBodyInput" rows="13" style="line-height:1.45"></textarea>
-      </div>
-    </div>
-    <div class="actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn" id="openOlxAddBtn" style="border-color:#002f34;color:#002f34;font-weight:700" onclick="window.open('https://www.olx.'+'p'+'l/adding/','_blank','noopener')">↗ Otwórz OLX</button>
-        <button type="button" class="btn" id="openFbMarketBtn" style="border-color:#1877f2;color:#1877f2;font-weight:700" onclick="window.open('https://www.facebook.'+'com/marketplace/create/item','_blank','noopener')">↗ Otwórz FB Marketplace</button>
-      </div>
-      <div style="display:flex;gap:8px">
-        <button type="button" class="btn" onclick="document.getElementById('listingModal').classList.remove('open')">Zamknij</button>
-        <button type="button" class="btn" id="markRimListedBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700" onclick="markCurrentListingAsPublished()">✓ Oznacz jako wystawione</button>
-        <button type="button" class="btn primary save-main" id="copyListingBodyBtn" onclick="(function(){var el=document.getElementById('listingBodyInput');el.select();navigator.clipboard?.writeText(el.value);if(typeof showAppToast==='function')showAppToast('Skopiowano cały opis ogłoszenia!');})()">📋 Kopiuj cały opis</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="wantedRimsModal" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="modal-box" style="width:min(680px,100%)">
-    <div class="modal-head">
-      <h3>🔔 Radar brakujących felg (OLX / Kleinanzeigen)</h3>
-      <button class="close" type="button" onclick="document.getElementById('wantedRimsModal').classList.remove('open')">×</button>
-    </div>
-    <p class="label" style="margin-top:0">Dodaj brakującą felgę (np. <b>Styling 238 przód</b> i numer OEM <b>6775405</b>). Skrypt sprawdza OLX i Kleinanzeigen co 2 godz. i wysyła nowe oferty na e-mail.</p>
-    <div class="form-grid" style="margin-bottom:14px">
-      <div class="field">
-        <label>Opis felgi (dla Ciebie)</label>
-        <input id="wantedRimLabel" placeholder="np. Styling 238 przód 8Jx18">
-      </div>
-      <div class="field">
-        <label>Fraza szukana (OEM lub Styling) *</label>
-        <input id="wantedRimQuery" placeholder="np. 6775405 lub styling 238">
-      </div>
-      <div class="field full">
-        <label>Czego dokładnie szukasz?</label>
-        <select id="wantedRimQtyMode">
-          <option value="SINGLE" selected>Pojedyncza sztuka / para (odrzuca pełne komplety)</option>
-          <option value="SET">Tylko komplet (4 szt.)</option>
-          <option value="ALL">Dowolna ilość (wszystkie oferty)</option>
-        </select>
-      </div>
-      <div class="field full" style="flex-direction:row;justify-content:flex-end">
-        <button type="button" class="btn primary" id="addWantedRimBtn" onclick="submitNewWantedRim()">+ Dodaj do radaru</button>
-      </div>
-    </div>
-    <div id="wantedRimsList" style="max-height:48vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
-    <div class="actions" style="margin-top:16px">
-      <button type="button" class="btn" onclick="document.getElementById('wantedRimsModal').classList.remove('open')">Zamknij</button>
-    </div>
-  </div>
-</div>
-
-<div id="printLabelSheet"></div>
 document.addEventListener('click', function(e) {
   // 1. Przycisk 🖨 Etykieta
   if (e.target.closest('#openQuickLabelModalBtn')) {
@@ -3384,8 +3273,8 @@ document.addEventListener('click', function(e) {
   }
 
   // 4. Zamykanie dowolnego okna przyciskiem × lub Zamknij
-  const closeBtn = e.target.closest('.modal .close, #cancelQuickLabelBtn');
-  if (closeBtn) {
+  const closeBtn = e.target.closest('.modal .close, #cancelQuickLabelBtn, #listingModal .btn, #wantedRimsModal .btn');
+  if (closeBtn && /^(×|Zamknij|Anuluj)$/i.test(closeBtn.textContent.trim())) {
     const modal = closeBtn.closest('.modal');
     if (modal) {
       modal.classList.remove('open');
@@ -3393,6 +3282,10 @@ document.addEventListener('click', function(e) {
     }
   }
 });
+</script>
 
+<div id="printLabelSheet"></div>
 </body>
 </html>
+
+
