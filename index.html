@@ -3159,8 +3159,30 @@ document.addEventListener('click', e => {
     openRimListingGenerator(btn.dataset.rimListing);
   }
 });
+// 1. Obsługa otwierania i zamykania okna Etykiet
+document.addEventListener('click', e => {
+  if (e.target.closest('#openQuickLabelModalBtn')) {
+    const m = document.getElementById('quickLabelModal');
+    if (m) { m.classList.add('open'); if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches(); }
+  }
+  if (e.target.closest('#closeQuickLabelModal, #cancelQuickLabelBtn')) {
+    document.getElementById('quickLabelModal')?.classList.remove('open');
+  }
+  // 2. Obsługa przycisku Ogłoszenie przy feldze
+  const listBtn = e.target.closest('[data-rim-listing]');
+  if (listBtn && typeof openRimListingGenerator === 'function') {
+    openRimListingGenerator(listBtn.dataset.rimListing);
+  }
+  // 3. Obsługa przycisku Poszukiwane
+  if (e.target.closest('#wantedRimsBtn') && typeof openWantedRimsModal === 'function') {
+    openWantedRimsModal();
+  }
+});
 
-</script>
+// Upewniamy się, że wyszukiwarka Stylingu w oknie etykiet reaguje na wpisywanie
+document.getElementById('quickLabelStyleInput')?.addEventListener('input', () => {
+  if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
+});
 <datalist id="locationSuggestions"></datalist>
 <datalist id="rimLocationSuggestions"></datalist>
 <div class="modal" id="rimHistoryModal" onclick="if(event.target===this)this.classList.remove('open')">
@@ -3237,5 +3259,6 @@ document.addEventListener('click', e => {
 </div>
 
   <div id="printLabelSheet"></div>
+</script>
 </body>
 </html>
