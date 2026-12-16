@@ -66,6 +66,39 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   #printLabelSheet .tires-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
   #printLabelSheet .tires-val { font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 18px; }
 }
+  @media print {
+  #printLabelSheet .sheet {
+    page-break-after: always;
+    break-after: page;
+  }
+  #printLabelSheet .sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  #printLabelSheet.thermal-mode {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 2.5mm;
+    align-items: flex-start;
+  }
+  .rim-label-50x30 {
+    width: 50mm;
+    height: 30mm;
+    box-sizing: border-box;
+    padding: 1.6mm 2mm;
+    border: 1px dashed #999;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: Arial, sans-serif;
+    color: #000;
+    background: #fff;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    overflow: hidden;
+  }
+}
 </style>
 </head>
 <body>
@@ -376,7 +409,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     </div>
   </div>
 </div>
-  <div class="modal" id="quickLabelModal">
+ <div class="modal" id="quickLabelModal">
   <div class="modal-box" style="width:min(560px,100%)">
     <div class="modal-head">
       <h3>🖨 Etykieta felg po numerze Styling</h3>
@@ -384,25 +417,40 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
     </div>
     <div class="field">
       <label>Wpisz sam numer Styling (tylko cyfry, np. 87, 706, 787) *</label>
-      <input id="quickLabelStyleInput" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="np. 87" autocomplete="off">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-      <div class="field">
-        <label>Rodzaj etykiety</label>
-        <select id="quickLabelMode">
-          <option value="KOMPLET">Komplet (4 szt.)</option>
-          <option value="PARA">Para (2 szt.)</option>
-          <option value="SZTUKA" selected>Pojedyncza felga (1 szt.)</option>
-        </select>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" class="btn" style="border-color:#0f5145;color:#0f5145;font-weight:700;font-size:12.5px" onclick="selectSessionRimsForPrint()">🕒 Wczytaj dodane w tej sesji</button>
+        <button type="button" class="btn" style="font-size:12.5px" onclick="quickLabelSelectedIds.clear();renderQuickLabelMatches();updateSelectedPrintBasket()">Wyczyść zaznaczone</button>
       </div>
-      <div class="field">
-        <label>Ile etykiet na kartce A4</label>
-        <select id="quickLabelCopies">
-          <option value="1">1 etykieta</option>
-          <option value="2">2 etykiety</option>
-          <option value="4" selected>4 etykiety (cała strona A4)</option>
-        </select>
+      <div id="quickLabelBasketBox" style="margin-bottom:10px"></div>
+      <input id="quickLabelStyleInput" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="np. 87" autocomplete="off">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+        <div class="field">
+          <label>Rodzaj etykiety</label>
+          <select id="quickLabelMode">
+            <option value="KOMPLET">Komplet (4 szt.)</option>
+            <option value="PARA">Para (2 szt.)</option>
+            <option value="SZTUKA" selected>Pojedyncza felga (1 szt.)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ile etykiet na kartce A4</label>
+          <select id="quickLabelCopies">
+            <option value="1">1 etykieta</option>
+            <option value="2">2 etykiety</option>
+            <option value="4" selected>4 etykiety (cała strona A4)</option>
+          </select>
+        </div>
       </div>
     </div>
+    <div id="quickLabelMatches" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto"></div>
+    <div class="actions" style="margin-top:16px">
+      <button type="button" class="btn" id="cancelQuickLabelBtn">Zamknij</button>
+      <button type="button" class="btn primary" id="printQuickLabelBtn" onclick="printCustomRimLabelA4(rims.filter(r => quickLabelSelectedIds.has(r.id)))">🖨 Drukuj A4 (0)</button>
+      <button type="button" class="btn" id="printQuickLabel50x30Btn" style="border-color:#0f5145;color:#0f5145;font-weight:700" onclick="printRimThermalLabel50x30(rims.filter(r => quickLabelSelectedIds.has(r.id)))">🏷️ Drukuj 50×30 mm (0)</button>
+    </div>
+  </div>
+</div>
+
 
     </div>
     <div id="quickLabelMatches" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto"></div>
@@ -3054,6 +3102,224 @@ window.removeWantedRim = async function(id) {
     showAppToast('Błąd usuwania: ' + err.message, 'error');
   }
 };
+async function renderQuickLabelMatches() {
+  const host = $('#quickLabelMatches');
+  if (!host) return;
+
+  const digits = String($('#quickLabelStyleInput')?.value || '').replace(/\D/g, '');
+  if (!digits) {
+    host.innerHTML = '<div style="color:#66727f;font-size:13px;padding:6px 0">Wpisz cyfry Stylingu (np. 87 lub 666) albo kliknij <b>🕒 Wczytaj dodane w tej sesji</b>.</div>';
+    if (typeof updateSelectedPrintBasket === 'function') updateSelectedPrintBasket();
+    return;
+  }
+
+  const matched = (rims || []).filter(r => {
+    const stDigits = String(r.styling || '').replace(/\D/g, '');
+    return stDigits === digits;
+  });
+
+  if (!matched.length) {
+    host.innerHTML = `<div style="color:#b42318;font-size:13px;padding:6px 0">Brak w magazynie felg o numerze Styling <b>${esc(digits)}</b>.</div>`;
+    if (typeof updateSelectedPrintBasket === 'function') updateSelectedPrintBasket();
+    return;
+  }
+
+  host.innerHTML = matched.map(r => {
+    const checked = quickLabelSelectedIds.has(r.id) ? 'checked' : '';
+    return `
+      <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid #d0d7de;border-radius:10px;padding:9px 11px;margin-bottom:6px;background:#f8fafb;cursor:pointer">
+        <input type="checkbox" data-ql-id="${esc(r.id)}" ${checked} style="width:18px;height:18px;margin-top:2px">
+        <div style="font-size:13px;line-height:1.35">
+          <div><b>WZ ${esc(r.styling)}</b> • Regał: <span class="badge">${esc(r.location)}</span> • <b>${esc(String(r.quantity))} szt.</b> ${r.completeId ? `<span class="badge">${esc(r.completeId)}</span>` : ''}</div>
+          <div style="color:#475467">${esc(r.size || '—')} ${r.productNumber ? `• OEM: <code>${esc(r.productNumber)}</code>` : ''}</div>
+          ${r.notes ? `<div style="color:#66727f;font-size:12px">${esc(r.notes)}</div>` : ''}
+        </div>
+      </label>
+    `;
+  }).join('');
+
+  if (typeof updateSelectedPrintBasket === 'function') updateSelectedPrintBasket();
+}
+
+window.updateSelectedPrintBasket = function() {
+  const box = document.getElementById('quickLabelBasketBox');
+  const selectedList = (rims || []).filter(r => quickLabelSelectedIds.has(r.id));
+
+  const btnA4 = $('#printQuickLabelBtn');
+  if (btnA4) { btnA4.style.display = 'inline-flex'; btnA4.textContent = `🖨 Drukuj A4 (${selectedList.length})`; }
+  const btn50 = $('#printQuickLabel50x30Btn');
+  if (btn50) { btn50.style.display = 'inline-flex'; btn50.textContent = `🏷️ Drukuj 50×30 mm (${selectedList.length})`; }
+
+  if (!box) return;
+  if (!selectedList.length) {
+    box.innerHTML = '';
+    return;
+  }
+
+  box.innerHTML = `
+    <div style="background:#f0f7f5;border:1px solid #99c7bc;border-radius:8px;padding:8px 10px;font-size:12.5px">
+      <div style="font-weight:800;color:#0f5145;margin-bottom:4px">Koszyk wydruku (${selectedList.length} szt. z różnych wzorów):</div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px">
+        ${selectedList.map(r => `
+          <span class="badge" style="background:#fff;border:1px solid #99c7bc;color:#18212b;display:inline-flex;align-items:center;gap:4px">
+            WZ ${esc(r.styling)} (${esc(r.location)})
+            <button type="button" style="border:none;background:none;color:#b42318;font-weight:900;cursor:pointer;padding:0 2px" onclick="quickLabelSelectedIds.delete('${esc(r.id)}');renderQuickLabelMatches();updateSelectedPrintBasket()">×</button>
+          </span>
+        `).join('')}
+      </div>
+    </div>
+  `;
+};
+
+window.selectSessionRimsForPrint = function() {
+  let sessionIds = [];
+  try {
+    const raw = JSON.parse(sessionStorage.getItem('lokalizator_session_items_v1') || '{}');
+    if (Array.isArray(raw.rims)) sessionIds = raw.rims;
+  } catch (e) {}
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const matched = (rims || []).filter(r =>
+    sessionIds.includes(r.id) || String(r.createdAt || '').startsWith(todayIso)
+  );
+
+  if (!matched.length) {
+    showAppToast('Brak nowych felg dodanych w dzisiejszej sesji.', 'info');
+    return;
+  }
+
+  matched.forEach(r => quickLabelSelectedIds.add(r.id));
+  renderQuickLabelMatches();
+  updateSelectedPrintBasket();
+  showAppToast(`Wczytano ${matched.length} pozycji z bieżącej sesji!`);
+};
+
+$('#quickLabelMatches')?.addEventListener('change', e => {
+  const cb = e.target.closest('[data-ql-id]');
+  if (!cb) return;
+  if (cb.checked) quickLabelSelectedIds.add(cb.dataset.qlId);
+  else quickLabelSelectedIds.delete(cb.dataset.qlId);
+  updateSelectedPrintBasket();
+});
+
+function printCustomRimLabelA4(selectedRims){
+  if(!selectedRims || !selectedRims.length){
+    showAppToast('Zaznacz przynajmniej jedną pozycję do wydruku.', 'error');
+    return;
+  }
+  const sheetHost = $('#printLabelSheet');
+  if(!sheetHost) return;
+
+  const mode = $('#quickLabelMode')?.value || 'SZTUKA';
+  const copiesPerVariant = Math.max(1, Math.min(4, Number($('#quickLabelCopies')?.value) || 1));
+  const modeBadge = mode === 'KOMPLET' ? 'KOMPLET' : (mode === 'PARA' ? 'PARA' : '1 SZT.');
+
+  const sorted = [...selectedRims].sort((a, b) => {
+    const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
+    const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
+    return aF - bF;
+  });
+
+  const repeatCount = sorted.length > 1 ? 1 : copiesPerVariant;
+  const cardsList = [];
+
+  sorted.forEach(item => {
+    const wzCode = String(item.styling || '').replace(/^styling\s*/i, '').trim() || '—';
+    const spec = parseAxleSpec(item);
+    const carModelMatch = String(item.notes || '').match(/\(([^)]+)\)/);
+    const carModel = carModelMatch ? carModelMatch.at(1) : '';
+    const autoTire = suggestSingleTireForRim(item) || '....................................';
+
+    const cardHtml = `
+      <div class="rect-card" style="padding:14px 16px;justify-content:flex-start;gap:12px">
+        <div style="border-bottom:3px solid #111;padding-bottom:10px;text-align:center">
+          <div style="font-size:52px;font-weight:950;line-height:0.95;letter-spacing:-0.02em">WZ ${esc(wzCode)}</div>
+          ${item.productNumber ? `<div style="font-size:24px;font-weight:900;margin-top:6px;letter-spacing:0.03em">OEM: ${esc(item.productNumber)}</div>` : ''}
+          <div style="margin-top:8px;display:flex;justify-content:center;gap:8px;align-items:center">
+            <span style="background:#111;color:#fff;font-size:14px;font-weight:900;padding:3px 12px;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact">${esc(spec.axleLabel)}</span>
+            <span style="border:2px solid #111;font-size:13px;font-weight:900;padding:2px 10px;border-radius:4px">${esc(modeBadge)}</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:17px;line-height:1.3;margin-top:4px">
+          <div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px"><span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">ROZMIAR:</span><b style="font-size:19px">${esc(spec.dimText)}</b></div>
+          <div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px"><span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">ET:</span><b style="font-size:19px">${esc(spec.etText)}</b></div>
+          ${spec.pcdText ? `<div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px"><span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">ROZSTAW:</span><b style="font-size:19px">${esc(spec.pcdText)}</b></div>` : ''}
+          ${carModel ? `<div style="border-bottom:1.5px solid #e2e8f0;padding-bottom:5px"><span style="font-size:12px;font-weight:800;color:#444;display:inline-block;width:86px">MODEL:</span><b style="font-size:17px">${esc(carModel)}</b></div>` : ''}
+          <div style="padding-top:2px"><span style="font-size:12px;font-weight:800;color:#444;display:block;margin-bottom:2px">OPONY:</span><b style="font-size:17px;line-height:1.25;display:block">${esc(autoTire)}</b></div>
+        </div>
+      </div>
+    `;
+    for(let i = 0; i < repeatCount; i++) cardsList.push(cardHtml);
+  });
+
+  const pagesHtml = [];
+  for(let i = 0; i < cardsList.length; i += 4){
+    pagesHtml.push(`<div class="sheet">${cardsList.slice(i, i + 4).join('')}</div>`);
+  }
+
+  sheetHost.classList.remove('thermal-mode');
+  sheetHost.innerHTML = pagesHtml.join('');
+  closeQuickLabelModal();
+  window.print();
+}
+
+function printRimThermalLabel50x30(selectedRims) {
+  if (!selectedRims || !selectedRims.length) {
+    showAppToast('Zaznacz przynajmniej jedną pozycję do wydruku.', 'error');
+    return;
+  }
+  const sheetHost = $('#printLabelSheet');
+  if (!sheetHost) return;
+
+  const mode = $('#quickLabelMode')?.value || 'SZTUKA';
+  const copiesPerVariant = Math.max(1, Math.min(4, Number($('#quickLabelCopies')?.value) || 1));
+  const modeBadge = mode === 'KOMPLET' ? 'KOMPLET' : (mode === 'PARA' ? 'PARA' : '1 SZT.');
+
+  const sorted = [...selectedRims].sort((a, b) => {
+    const aF = /prz[oó]d|front|\bva\b/i.test(a.size + ' ' + a.notes) ? 0 : 1;
+    const bF = /prz[oó]d|front|\bva\b/i.test(b.size + ' ' + b.notes) ? 0 : 1;
+    return aF - bF;
+  });
+
+  const repeatCount = sorted.length > 1 ? 1 : copiesPerVariant;
+  const labelsHtml = [];
+
+  sorted.forEach(item => {
+    const wzCode = String(item.styling || '').replace(/^styling\s*/i, '').trim() || '—';
+    const spec = typeof parseAxleSpec === 'function' ? parseAxleSpec(item) : { axleLabel: '', dimText: item.size || '', etText: '' };
+    const axleShort = /prz[oó]d/i.test(spec.axleLabel) ? 'PRZÓD' : (/ty[lł]/i.test(spec.axleLabel) ? 'TYŁ' : '');
+    const topRightTag = [axleShort, modeBadge].filter(Boolean).join(' • ');
+
+    const singleLabel = `
+      <div class="rim-label-50x30">
+        <div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:4px;border-bottom:1.5px solid #000;padding-bottom:0.8mm">
+                      <span style="font-size:13pt;font-weight:950;letter-spacing:-0.3px;line-height:1">WZ ${esc(wzCode)}</span>
+            <span style="font-size:7.5pt;font-weight:800;white-space:nowrap">${esc(topRightTag)}</span>
+          </div>
+          <div style="font-size:9.5pt;font-weight:800;line-height:1.15">
+            ${item.productNumber ? `OEM: <span style="font-family:monospace;font-size:10pt">${esc(item.productNumber)}</span>` : 'OEM: —'}
+          </div>
+          <div style="font-size:8pt;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            ${esc(spec.dimText || item.size || '')} ${spec.etText ? esc(spec.etText) : ''}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto">
+            <span style="border:1.5px solid #000;padding:0.4mm 2mm;font-size:9.5pt;font-weight:900;border-radius:2px">${esc(item.location || 'BRAK LOK.')}</span>
+            <span style="font-size:8pt;font-weight:800">${esc(String(item.quantity))} szt.</span>
+          </div>
+        </div>
+      </div>
+    `;
+    for (let i = 0; i < repeatCount; i++) labelsHtml.push(singleLabel);
+  });
+
+  closeQuickLabelModal();
+  sheetHost.classList.add('thermal-mode');
+  sheetHost.innerHTML = labelsHtml.join('');
+  window.print();
+  setTimeout(() => sheetHost.classList.remove('thermal-mode'), 1000);
+}
+
 
 </script>
 <datalist id="locationSuggestions"></datalist>
