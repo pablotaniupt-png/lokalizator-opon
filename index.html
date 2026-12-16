@@ -3153,6 +3153,12 @@ window.removeWantedRim = async function(id) {
     showAppToast('Błąd usuwania: ' + err.message, 'error');
   }
 };
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-rim-listing]');
+  if (btn && typeof openRimListingGenerator === 'function') {
+    openRimListingGenerator(btn.dataset.rimListing);
+  }
+});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
