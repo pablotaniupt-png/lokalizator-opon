@@ -3044,11 +3044,17 @@ function openRimListingGenerator(rimId) {
     '',
   );
 
-  $('#listingTitleInput').value = finalTitle;
-  $('#listingTitleLen').textContent = `(${finalTitle.length}/70 znaków)`;
-  $('#listingBodyInput').value = lines.join('\n');
-  $('#listingModal').classList.add('open');
+    const titleEl = document.getElementById('listingTitleInput');
+  const lenEl = document.getElementById('listingTitleLen');
+  const bodyEl = document.getElementById('listingBodyInput');
+  const modalEl = document.getElementById('listingModal');
+
+  if (titleEl) titleEl.value = finalTitle;
+  if (lenEl) lenEl.textContent = `(${finalTitle.length}/70 znaków)`;
+  if (bodyEl) bodyEl.value = lines.join('\n');
+  if (modalEl) { modalEl.classList.add('open'); modalEl.style.display = 'flex'; }
 }
+
 
 window.markCurrentListingAsPublished = async function() {
   const ids = window.currentListingRimIds || [];
