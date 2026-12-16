@@ -3078,11 +3078,6 @@ window.markCurrentListingAsPublished = async function() {
   }
 };
 
-document.addEventListener('click', e => {
-  const btn = e.target.closest('[data-rim-listing]');
-  if (btn) openRimListingGenerator(btn.dataset.rimListing);
-});
-
 window.openWantedRimsModal = async function() {
   const modal = document.getElementById('wantedRimsModal');
   const list = document.getElementById('wantedRimsList');
@@ -3096,28 +3091,27 @@ window.openWantedRimsModal = async function() {
       return;
     }
     list.innerHTML = items.map(w => {
-               const slug = w.query.toLowerCase().replace(/[^a-z0-9ąćęłńóśźż]+/g, '-').replace(/^-|-$/g, '');
-         const deSlug = w.query.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '');
-         const olxUrl = ['https://www.olx.' + 'pl', 'motoryzacja', 'opony-felgi', 'q-' + encodeURIComponent(slug), ''].join('/');
-         const lokalnieUrl = ['https://allegrolokalnie.' + 'pl', 'oferty', 'q', encodeURIComponent(w.query)].join('/');
-         const allegroUrl = ['https://allegro.' + 'pl', 'listing?string=' + encodeURIComponent(w.query)].join('/');
-         const deUrl = ['https://www.kleinanzeigen.' + 'de', 's-autoteile-reifen', encodeURIComponent(deSlug), 'k0c223'].join('/');
-         return `
-           <div style="border:1px solid #d0d7de;border-radius:10px;padding:10px 12px;background:#f8fafb;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-             <div>
-               <strong>${esc(w.label)}</strong><br>
-               <span style="font-size:12.5px;color:#475467">Fraza: <code>${esc(w.query)}</code> • Znaleziono ofert w historii: <b>${w.foundCount}</b></span>
-             </div>
-             <div style="display:flex;gap:6px;flex-wrap:wrap">
-               <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${olxUrl}','_blank','noopener')">↗ OLX</button>
-               <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${lokalnieUrl}','_blank','noopener')">↗ A. Lokalnie</button>
-               <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${allegroUrl}','_blank','noopener')">↗ Allegro</button>
-               <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${deUrl}','_blank','noopener')">↗ DE</button>
-               <button type="button" class="btn danger" style="padding:6px 10px;font-size:12.5px" onclick="removeWantedRim('${esc(w.id)}')">Usuń</button>
-             </div>
-           </div>
-         `;
-
+      const slug = w.query.toLowerCase().replace(/[^a-z0-9ąćęłńóśźż]+/g, '-').replace(/^-|-$/g, '');
+      const deSlug = w.query.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '');
+      const olxUrl = ['https://www.olx.' + 'pl', 'motoryzacja', 'opony-felgi', 'q-' + encodeURIComponent(slug), ''].join('/');
+      const lokalnieUrl = ['https://allegrolokalnie.' + 'pl', 'oferty', 'q', encodeURIComponent(w.query)].join('/');
+      const allegroUrl = ['https://allegro.' + 'pl', 'listing?string=' + encodeURIComponent(w.query)].join('/');
+      const deUrl = ['https://www.kleinanzeigen.' + 'de', 's-autoteile-reifen', encodeURIComponent(deSlug), 'k0c223'].join('/');
+      return `
+        <div style="border:1px solid #d0d7de;border-radius:10px;padding:10px 12px;background:#f8fafb;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div>
+            <strong>${esc(w.label)}</strong><br>
+            <span style="font-size:12.5px;color:#475467">Fraza: <code>${esc(w.query)}</code> • Znaleziono ofert w historii: <b>${w.foundCount}</b></span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${olxUrl}','_blank','noopener')">↗ OLX</button>
+            <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${lokalnieUrl}','_blank','noopener')">↗ A. Lokalnie</button>
+            <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${allegroUrl}','_blank','noopener')">↗ Allegro</button>
+            <button type="button" class="btn" style="padding:6px 10px;font-size:12.5px" onclick="window.open('${deUrl}','_blank','noopener')">↗ DE</button>
+            <button type="button" class="btn danger" style="padding:6px 10px;font-size:12.5px" onclick="removeWantedRim('${esc(w.id)}')">Usuń</button>
+          </div>
+        </div>
+      `;
     }).join('');
   } catch (err) {
     list.innerHTML = `<div style="color:#b42318;padding:10px">Błąd: ${esc(err.message)}</div>`;
@@ -3127,12 +3121,13 @@ window.openWantedRimsModal = async function() {
 window.submitNewWantedRim = async function() {
   const label = document.getElementById('wantedRimLabel')?.value.trim() || '';
   const query = document.getElementById('wantedRimQuery')?.value.trim() || '';
+  const qtyMode = document.getElementById('wantedRimQtyMode')?.value || 'SINGLE';
   if (!query) { showAppToast('Wpisz numer OEM lub Styling do szukania.', 'error'); return; }
   const btn = document.getElementById('addWantedRimBtn');
   if (btn) btn.disabled = true;
   try {
-    const res = await jsonp({ action: 'addWantedRim', label: label || query, query });
-if (!res || !res.success) throw new Error(res?.error || 'Błąd zapisu.');
+    const res = await jsonp({ action: 'addWantedRim', label: label || query, query, qtyMode });
+    if (!res || !res.success) throw new Error(res?.error || 'Błąd zapisu.');
     document.getElementById('wantedRimLabel').value = '';
     document.getElementById('wantedRimQuery').value = '';
     showAppToast('Dodano do radaru poszukiwanych felg!');
@@ -3178,6 +3173,7 @@ document.getElementById('quickLabelStyleInput')?.addEventListener('input', () =>
 
 <datalist id="locationSuggestions"></datalist>
 <datalist id="rimLocationSuggestions"></datalist>
+
 <div class="modal" id="rimHistoryModal" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="modal-box" style="width:min(760px,100%)">
     <div class="modal-head">
@@ -3260,10 +3256,5 @@ document.getElementById('quickLabelStyleInput')?.addEventListener('input', () =>
 </div>
 
 <div id="printLabelSheet"></div>
-</body>
-</html>
-
-  <div id="printLabelSheet"></div>
-</script>
 </body>
 </html>
