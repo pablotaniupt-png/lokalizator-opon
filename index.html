@@ -3337,5 +3337,63 @@ document.addEventListener('click', function(e) {
 </div>
 
 <div id="printLabelSheet"></div>
+<script>
+document.addEventListener('click', function(e) {
+  // 1. Przycisk 🖨 Etykieta
+  if (e.target.closest('#openQuickLabelModalBtn')) {
+    const m = document.getElementById('quickLabelModal');
+    if (m) {
+      m.classList.add('open');
+      m.style.display = 'flex';
+      if (typeof renderQuickLabelMatches === 'function') renderQuickLabelMatches();
+    }
+    return;
+  }
+
+  // 2. Przycisk 🔔 Poszukiwane
+  if (e.target.closest('#wantedRimsBtn')) {
+    const m = document.getElementById('wantedRimsModal');
+    if (m) {
+      m.classList.add('open');
+      m.style.display = 'flex';
+    }
+    if (typeof window.openWantedRimsModal === 'function') window.openWantedRimsModal();
+    return;
+  }
+
+  // 3. Przycisk 📋 Ogłoszenie przy feldze
+  const listBtn = e.target.closest('[data-rim-listing]');
+  if (listBtn) {
+    const rimId = listBtn.dataset.rimListing;
+    const m = document.getElementById('listingModal');
+    if (typeof openRimListingGenerator === 'function') {
+      openRimListingGenerator(rimId);
+    } else if (Array.isArray(window.rims)) {
+      const r = window.rims.find(x => x.id === rimId);
+      if (r) {
+        const titleEl = document.getElementById('listingTitleInput');
+        const bodyEl = document.getElementById('listingBodyInput');
+        if (titleEl) titleEl.value = `Felga aluminiowa BMW Styling ${r.styling} ${r.size} ${r.productNumber}`.trim();
+        if (bodyEl) bodyEl.value = `Oryginalna felga BMW Styling ${r.styling}\nRozmiar: ${r.size || '—'}\nNumer OEM: ${r.productNumber || '—'}\nIlość: ${r.quantity} szt.\n${r.notes || ''}`;
+      }
+    }
+    if (m) {
+      m.classList.add('open');
+      m.style.display = 'flex';
+    }
+    return;
+  }
+
+  // 4. Zamykanie dowolnego okna przyciskiem × lub Zamknij
+  const closeBtn = e.target.closest('.modal .close, #cancelQuickLabelBtn');
+  if (closeBtn) {
+    const modal = closeBtn.closest('.modal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.style.display = 'none';
+    }
+  }
+});
+</script>
 </body>
 </html>
