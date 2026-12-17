@@ -229,6 +229,38 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 </form>
 </div>
+<!-- MODUŁ POCZEKALNI I DYKTOWANIA GŁOSOWEGO -->
+<div id="waitingRoomPanel" class="card" style="margin-top:16px;background:#f8fafc;border:2px solid #cbd5e1">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div>
+      <strong style="font-size:16px;color:#0f172a">⏳ Poczekalnia pojedynków (<span id="waitingRoomCount">0</span>)</strong>
+      <div class="label">Podyktuj oponę głosowo na poczekalnię, a potem sparuj ją z magazynem lub odłóż na półkę.</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" id="voiceWaitingBtn" class="btn primary" style="background:#0f766e;border-color:#0f766e">
+        🎙️ Dyktuj oponę na poczekalnię
+      </button>
+      <button type="button" id="voiceWaitingContinuousBtn" class="btn" title="Po zapisaniu automatycznie nasłuchuje kolejnej opony">
+        🔁 Tryb ciągły: WYŁ
+      </button>
+    </div>
+  </div>
+
+  <div id="voiceLiveBox" style="display:none;margin-top:10px;padding:10px 12px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;font-size:13px;color:#065f46">
+    <div id="voiceLiveTranscript" style="font-style:italic;margin-bottom:4px">Słucham...</div>
+    <div id="voiceLiveParsed" style="font-weight:700"></div>
+  </div>
+
+  <div id="waitingRoomList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<div><h2 style="margin:0 0 4px">Lista opon</h2><div class="label">Wyszukuj, filtruj i edytuj zapisane opony.</div></div>
+<div class="toolbar"><input id="search" class="search" placeholder="Szukaj po numerze, marce, modelu lub rozmiarze"><select id="filterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th>
+<th>Lokalizacja</th><th>Uwagi (DOT / mm)</th><th>Akcje</th>
+</tr></thead><tbody id="tireRows"></tbody></table></div>
+</div>
 
 <div class="card" style="margin-top:16px">
 <div><h2 style="margin:0 0 4px">Lista opon</h2><div class="label">Wyszukuj, filtruj i edytuj zapisane opony.</div></div>
@@ -1604,32 +1636,6 @@ $('#tireForm')?.addEventListener('submit',async function(e){
   try{setSyncStatus('Zapisywanie zmian…');await updateRemote(updated);closeTire();await syncFromCloud({allowMigration:false});showAppToast('Zapisano');}
   catch(e){showAppToast('Nie udało się zapisać zmian: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
 });
-<!-- MODUŁ POCZEKALNI I DYKTOWANIA GŁOSOWEGO -->
-<div id="waitingRoomPanel" style="background:#f8fafc;border:2px solid #cbd5e1;border-radius:12px;padding:14px;margin-bottom:16px">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <div>
-      <strong style="font-size:16px;color:#0f172a">⏳ Poczekalnia pojedynków (<span id="waitingRoomCount">0</span>)</strong>
-      <div style="font-size:12px;color:#475569">Podyktuj oponę głosowo na poczekalnię, a potem sparuj ją z magazynem lub odłóż na półkę.</div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" id="voiceWaitingBtn" class="btn primary" style="background:#0f766e;border-color:#0f766e">
-        🎙️ Dyktuj oponę na poczekalnię
-      </button>
-      <button type="button" id="voiceWaitingContinuousBtn" class="btn" title="Po zapisaniu automatycznie nasłuchuje kolejnej opony">
-        🔁 Tryb ciągły: WYŁ
-      </button>
-    </div>
-  </div>
-
-  <!-- Podgląd na żywo podczas mówienia -->
-  <div id="voiceLiveBox" style="display:none;margin-top:10px;padding:10px 12px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;font-size:13px;color:#065f46">
-    <div id="voiceLiveTranscript" style="font-style:italic;margin-bottom:4px">Słucham...</div>
-    <div id="voiceLiveParsed" style="font-weight:700"></div>
-  </div>
-
-  <!-- Lista opon w poczekalni -->
-  <div id="waitingRoomList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"></div>
-</div>
 
 $('#tireRows')?.addEventListener('click',async function(e){
   const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');
