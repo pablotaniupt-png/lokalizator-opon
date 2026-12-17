@@ -3584,14 +3584,24 @@ function startVoiceWaitingRoom() {
   rec.maxAlternatives = 1;
 
   const btn = $('#voiceWaitingBtn');
+  const dashBtn = $('#dashVoiceWaitingBtn');
   const liveBox = $('#voiceLiveBox');
+  const dashLiveBox = $('#dashVoiceLiveBox');
   const liveTranscript = $('#voiceLiveTranscript');
+  const dashLiveTranscript = $('#dashVoiceLiveTranscript');
   const liveParsed = $('#voiceLiveParsed');
+  const dashLiveParsed = $('#dashVoiceLiveParsed');
 
-  btn.textContent = '🛑 Słucham... (kliknij, aby przerwać)';
-  liveBox.style.display = 'block';
-  liveTranscript.textContent = 'Powiedz np.: "Michelin Pilot Sport 4 225 45 17 94Y gwiazdka dot 22 bieżnik 6 i pół"';
-  liveParsed.textContent = '';
+  if (btn) btn.textContent = '🛑 Słucham... (kliknij, aby przerwać)';
+  if (dashBtn) dashBtn.textContent = '🛑 Słucham... (kliknij, aby przerwać)';
+  if (liveBox) liveBox.style.display = 'block';
+  if (dashLiveBox) dashLiveBox.style.display = 'block';
+
+  const hintText = 'Powiedz np.: "Michelin Pilot Sport 4 225 45 17 94Y gwiazdka dot 22 bieżnik 6 i pół"';
+  if (liveTranscript) liveTranscript.textContent = hintText;
+  if (dashLiveTranscript) dashLiveTranscript.textContent = hintText;
+  if (liveParsed) liveParsed.textContent = '';
+  if (dashLiveParsed) dashLiveParsed.textContent = '';
 
   let finalTranscript = '';
 
@@ -3603,9 +3613,14 @@ function startVoiceWaitingRoom() {
       else interim += tr;
     }
     const currentText = (finalTranscript || interim).trim();
-    liveTranscript.textContent = `Usłyszano: "${currentText}"`;
     const preview = parseVoiceTireInput(currentText);
-    liveParsed.textContent = `Rozpoznano: ${preview.brand || '—'} | ${preview.size || '—'} | ${preview.autoNote || '—'}`;
+    const heardLine = `Usłyszano: "${currentText}"`;
+    const parsedLine = `Rozpoznano: ${preview.brand || '—'} | ${preview.size || '—'} | ${preview.autoNote || '—'}`;
+
+    if (liveTranscript) liveTranscript.textContent = heardLine;
+    if (dashLiveTranscript) dashLiveTranscript.textContent = heardLine;
+    if (liveParsed) liveParsed.textContent = parsedLine;
+    if (dashLiveParsed) dashLiveParsed.textContent = parsedLine;
   };
 
   rec.onerror = (e) => {
@@ -3614,7 +3629,9 @@ function startVoiceWaitingRoom() {
 
   rec.onend = async () => {
     activeSpeechRec = null;
-    btn.textContent = '🎙️ Dyktuj oponę na poczekalnię';
+    if (btn) btn.textContent = '🎙️ Dyktuj oponę na poczekalnię';
+    if (dashBtn) dashBtn.textContent = '🎙️ Dyktuj na poczekalnię';
+
     const textToSave = finalTranscript.trim();
     if (textToSave) {
       const parsed = parseVoiceTireInput(textToSave);
@@ -3625,7 +3642,10 @@ function startVoiceWaitingRoom() {
       }
     }
     setTimeout(() => {
-      if (!activeSpeechRec) liveBox.style.display = 'none';
+      if (!activeSpeechRec) {
+        if (liveBox) liveBox.style.display = 'none';
+        if (dashLiveBox) dashLiveBox.style.display = 'none';
+      }
     }, 2500);
 
     if (voiceContinuousMode && textToSave) {
@@ -3637,6 +3657,11 @@ function startVoiceWaitingRoom() {
 }
 
 $('#voiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
+$('#dashVoiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
+$('#dashGoWaitingBtn')?.addEventListener('click', () => {
+  showView('tires');
+  setTimeout(() => $('#waitingRoomPanel')?.scrollIntoView({ behavior: 'smooth' }), 100);
+});
 
 function renderWaitingRoom() {
   const listEl = $('#waitingRoomList');
@@ -3648,6 +3673,7 @@ function renderWaitingRoom() {
     String(t.status || '').toLowerCase() === 'poczekalnia'
   );
   countEl.textContent = waitingTires.length;
+  if ($('#dashWaitingCount')) $('#dashWaitingCount').textContent = waitingTires.length;
 
   if (!waitingTires.length) {
     listEl.innerHTML = '<div style="font-size:13px;color:#64748b">Poczekalnia jest pusta — kliknij mikrofon, aby szybko przyjąć pojedynki.</div>';
