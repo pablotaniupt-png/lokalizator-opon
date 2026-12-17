@@ -742,10 +742,13 @@ function render(){
   $('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
   const q=$('#search').value.trim().toLowerCase(),fl=$('#filterLocation').value;
-  const rows=tires.filter(t=>{
+   const rows=tires.filter(t=>{
+    const isWaiting = String(t.location||'').toUpperCase()==='POCZEKALNIA';
+    if(isWaiting && fl!=='POCZEKALNIA') return false;
     const text=[t.serial,t.brand,t.size,t.location,t.notes].join(' ').toLowerCase();
     return(!q||text.includes(q))&&(!fl||t.location===fl);
   });
+
     $('#tireRows').innerHTML=rows.length?rows.map(t=>{
     const cleanLoc = normalizeTireShelf(t.location);
     const displayLoc = (!cleanLoc || /^magazyn$/i.test(cleanLoc) || /^na\s*magazynie$/i.test(cleanLoc))
@@ -756,6 +759,7 @@ function render(){
 
   const dl=$('#locationSuggestions');
   if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
+  renderWaitingRoom();
 }
 
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
@@ -1600,6 +1604,32 @@ $('#tireForm')?.addEventListener('submit',async function(e){
   try{setSyncStatus('Zapisywanie zmian…');await updateRemote(updated);closeTire();await syncFromCloud({allowMigration:false});showAppToast('Zapisano');}
   catch(e){showAppToast('Nie udało się zapisać zmian: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
 });
+<!-- MODUŁ POCZEKALNI I DYKTOWANIA GŁOSOWEGO -->
+<div id="waitingRoomPanel" style="background:#f8fafc;border:2px solid #cbd5e1;border-radius:12px;padding:14px;margin-bottom:16px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div>
+      <strong style="font-size:16px;color:#0f172a">⏳ Poczekalnia pojedynków (<span id="waitingRoomCount">0</span>)</strong>
+      <div style="font-size:12px;color:#475569">Podyktuj oponę głosowo na poczekalnię, a potem sparuj ją z magazynem lub odłóż na półkę.</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" id="voiceWaitingBtn" class="btn primary" style="background:#0f766e;border-color:#0f766e">
+        🎙️ Dyktuj oponę na poczekalnię
+      </button>
+      <button type="button" id="voiceWaitingContinuousBtn" class="btn" title="Po zapisaniu automatycznie nasłuchuje kolejnej opony">
+        🔁 Tryb ciągły: WYŁ
+      </button>
+    </div>
+  </div>
+
+  <!-- Podgląd na żywo podczas mówienia -->
+  <div id="voiceLiveBox" style="display:none;margin-top:10px;padding:10px 12px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;font-size:13px;color:#065f46">
+    <div id="voiceLiveTranscript" style="font-style:italic;margin-bottom:4px">Słucham...</div>
+    <div id="voiceLiveParsed" style="font-weight:700"></div>
+  </div>
+
+  <!-- Lista opon w poczekalni -->
+  <div id="waitingRoomList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"></div>
+</div>
 
 $('#tireRows')?.addEventListener('click',async function(e){
   const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');
@@ -3308,6 +3338,400 @@ function printRimThermalLabel50x30(selectedRims) {
   setTimeout(() => sheetHost.classList.remove('thermal-mode'), 1000);
 }
 
+/* === CZĘŚĆ A: KATALOG MAREK I PARSER GŁOSOWY === */
+const TIRE_VOICE_CATALOG = [
+  { brand: 'Michelin', aliases: ['miszelin', 'miczelin', 'miszlen'], models: ['Pilot Sport 4', 'Pilot Sport 4S', 'Pilot Sport 5', 'Pilot Alpin 5', 'Alpin 6', 'Alpin 7', 'Primacy 4', 'Primacy 4+', 'CrossClimate 2', 'Latitude Sport 3', 'Energy Saver'] },
+  { brand: 'Continental', aliases: ['kontinental', 'konti'], models: ['SportContact 6', 'SportContact 7', 'PremiumContact 6', 'PremiumContact 7', 'EcoContact 6', 'WinterContact TS 860', 'WinterContact TS 870', 'AllSeasonContact', 'ContiSportContact 5'] },
+  { brand: 'Bridgestone', aliases: ['brydżston', 'bridżston', 'brydzston'], models: ['Turanza T005', 'Turanza 6', 'Potenza Sport', 'Potenza S001', 'Blizzak LM005', 'Blizzak 6', 'Weather Control A005', 'Dueler H/P Sport'] },
+  { brand: 'Pirelli', aliases: ['pireli'], models: ['P Zero', 'P Zero PZ4', 'Cinturato P7', 'Sottozero 3', 'Scorpion Verde', 'Scorpion Winter', 'Powergy', 'Cinturato All Season'] },
+  { brand: 'Goodyear', aliases: ['gudjer', 'gudijer', 'good year'], models: ['Eagle F1 Asymmetric 5', 'Eagle F1 Asymmetric 6', 'EfficientGrip Performance 2', 'UltraGrip Performance+', 'UltraGrip 9+', 'Vector 4Seasons Gen-3'] },
+  { brand: 'Dunlop', aliases: ['danlop'], models: ['Sport Maxx RT2', 'SP Sport Maxx', 'Winter Sport 5', 'Sport BluResponse', 'All Season 2'] },
+  { brand: 'Hankook', aliases: ['hankuk', 'henkuk'], models: ['Ventus S1 evo3', 'Ventus Prime 4', 'Winter i*cept evo3', 'Winter i*cept RS3', 'Kinergy 4S2'] },
+  { brand: 'Nokian', aliases: ['nokjan'], models: ['WR Snowproof', 'Snowproof 2', 'Hakkapeliitta R5', 'Wetproof', 'Powerproof', 'Seasonproof'] },
+  { brand: 'Yokohama', aliases: ['jokohama'], models: ['Advan Sport V105', 'Advan Sport V107', 'BluEarth-GT AE51', 'BluEarth-Winter V906', 'Geolandar'] },
+  { brand: 'Falken', aliases: [], models: ['Azenis FK510', 'Azenis FK520', 'Ziex ZE310', 'Eurowinter HS01', 'Eurowinter HS02'] },
+  { brand: 'Vredestein', aliases: ['wredesztajn', 'fredesztajn'], models: ['Ultrac Vorti', 'Ultrac Satin', 'Wintrac Pro', 'Quatrac Pro'] },
+  { brand: 'Kleber', aliases: [], models: ['Dynaxer HP4', 'Krisalp HP3', 'Quadraxer 3'] },
+  { brand: 'Uniroyal', aliases: ['unirojal'], models: ['RainSport 5', 'RainExpert 5', 'WinterExpert', 'MS plus 77'] },
+  { brand: 'Kumho', aliases: [], models: ['Ecsta PS71', 'WinterCraft WP52', 'Solus 4S HA32'] },
+  { brand: 'Nexen', aliases: ['neksen'], models: ['N Fera Sport', 'N Fera SU1', 'Winguard Sport 2', 'N Blue 4Season'] },
+  { brand: 'Dębica', aliases: ['debica'], models: ['Presto UHP 2', 'Presto HP2', 'Frigo HP2', 'Frigo 2', 'Navigator 3'] },
+  { brand: 'Barum', aliases: [], models: ['Bravuris 5HM', 'Polaris 5', 'Quartaris 5'] },
+  { brand: 'Fulda', aliases: [], models: ['SportControl 2', 'EcoControl HP2', 'Kristall Control HP2'] },
+  { brand: 'Kormoran', aliases: [], models: ['Ultra High Performance', 'Road Performance', 'Snow', 'All Season'] }
+];
+
+const MODEL_PHONETIC_FIXES = {
+  'pajlot': 'Pilot', 'pajlot sport': 'Pilot Sport', 'pajlot alpin': 'Pilot Alpin',
+  'p zero': 'P Zero', 'pzero': 'P Zero', 'pi zero': 'P Zero',
+  'turandża': 'Turanza', 'potenca': 'Potenza', 'blizak': 'Blizzak',
+  'sport kontakt': 'SportContact', 'premium kontakt': 'PremiumContact', 'eko kontakt': 'EcoContact', 'winter kontakt': 'WinterContact',
+  'igel f1': 'Eagle F1', 'asymetric': 'Asymmetric', 'asymetryk': 'Asymmetric',
+  'ultra grip': 'UltraGrip', 'wentus': 'Ventus', 'sotozero': 'Sottozero'
+};
+
+function getLearnedModels() {
+  try { return JSON.parse(localStorage.getItem('tire_learned_models_v1') || '{}'); }
+  catch { return {}; }
+}
+
+function learnTireBrandModel(fullBrandStr) {
+  const parts = String(fullBrandStr || '').trim().split(/\s+/);
+  if (parts.length < 2) return;
+  const brand = parts[0];
+  const model = parts.slice(1).join(' ');
+  const learned = getLearnedModels();
+  if (!learned[brand]) learned[brand] = [];
+  if (!learned[brand].some(m => m.toLowerCase() === model.toLowerCase())) {
+    learned[brand].push(model);
+    localStorage.setItem('tire_learned_models_v1', JSON.stringify(learned));
+  }
+}
+
+function parseVoiceTireInput(rawSpeech) {
+  let text = ' ' + String(rawSpeech || '').toLowerCase()
+    .replace(/[,;!?]/g, ' ')
+    .replace(/\b(\d+)\s+i\s+pół\b/g, '$1,5')
+    .replace(/\b(\d+)\s+przecinek\s+(\d)\b/g, '$1,$2')
+    .replace(/\b(\d+)\s+kropka\s+(\d)\b/g, '$1,$2')
+    .replace(/\b(na|slash|łamane przez)\b/g, '/')
+    .replace(/\b(er|r)\s*(\d{2})\b/g, 'R$2')
+    .replace(/\b(milimetra|milimetrów|milimetry|mm)\b/g, 'mm')
+    .replace(/\b(opona|opony|rozmiar|indeks|nośności|prędkości|homologacja|rok|rocznik|dot|bieżnik|stan)\b/g, ' ')
+    .replace(/\s+/g, ' ') + ' ';
+
+  const foundHoms = [];
+  const homMap = [
+    { rx: /\b(gwiazdka|gwiazdką|bmw)\b/g, tag: '*' },
+    { rx: /\b(mercedes|mo)\b/g, tag: 'MO' },
+    { rx: /\b(audi|ao)\b/g, tag: 'AO' },
+    { rx: /\b(porsche|n0|n zero)\b/g, tag: 'N0' },
+    { rx: /\b(xl|wzmacniana|extra load)\b/g, tag: 'XL' },
+    { rx: /\b(run\s*flat|runflat|rft|rof)\b/g, tag: 'RFT' }
+  ];
+  homMap.forEach(h => {
+    if (h.rx.test(text)) {
+      if (!foundHoms.includes(h.tag)) foundHoms.push(h.tag);
+      text = text.replace(h.rx, ' ');
+    }
+  });
+
+  let baseSize = '';
+  text = text.replace(/\b(\d{3})\s*[\/\-]?\s*(\d{2})\s*(?:[\/\-]|r\s*)?(\d{2})\b/i, (_, w, p, r) => {
+    baseSize = `${w}/${p} R${r}`;
+    return ' ';
+  });
+
+  let treadVal = '', treadStr = '';
+  text = text.replace(/\b(\d{1,2}[,\.]\d)\s*(?:mm)?\b/, (_, val) => {
+    const num = parseFloat(val.replace(',', '.'));
+    if (!isNaN(num) && num > 1.5 && num < 16) {
+      const mid = num.toFixed(1).replace('.', ',');
+      const min = Math.max(0, num - 0.5).toFixed(1).replace('.', ',');
+      const max = (num + 0.5).toFixed(1).replace('.', ',');
+      treadVal = mid;
+      treadStr = `Bieżnik: ${mid} mm (${min}–${max} mm)`;
+      return ' ';
+    }
+    return ' ' + val + ' ';
+  });
+
+  let loadIndex = '', speedIdx = '';
+  text = text.replace(/\b(\d{2,3})\s*([rstuhvwy])\b/i, (_, li, sp) => {
+    const n = Number(li);
+    if (n >= 65 && n <= 145) {
+      loadIndex = li;
+      speedIdx = sp.toUpperCase();
+      return ' ';
+    }
+    return ' ' + li + sp + ' ';
+  });
+
+  if (!loadIndex) {
+    text = text.replace(/\b(\d{2,3})\b/, (full, li) => {
+      const n = Number(li);
+      if (n >= 65 && n <= 145) { loadIndex = li; return ' '; }
+      return full;
+    });
+  }
+
+  let dotVal = '', dotStr = '';
+  text = text.replace(/\b(?:20)?(\d{2})\b/, (full, yr) => {
+    const y = Number(yr);
+    if (y >= 12 && y <= 35) {
+      dotVal = '20' + yr;
+      dotStr = 'DOT: 20' + yr;
+      return ' ';
+    }
+    return full;
+  });
+
+  let cleanWords = text.replace(/\s+/g, ' ').trim();
+  Object.entries(MODEL_PHONETIC_FIXES).forEach(([wrong, right]) => {
+    cleanWords = cleanWords.replace(new RegExp('\\b' + wrong + '\\b', 'gi'), right);
+  });
+
+  let detectedBrand = '';
+  const learned = getLearnedModels();
+
+  for (const entry of TIRE_VOICE_CATALOG) {
+    for (const alias of [entry.brand, ...entry.aliases]) {
+      const rx = new RegExp('\\b' + alias + '\\b', 'i');
+      if (rx.test(cleanWords)) {
+        detectedBrand = entry.brand;
+        cleanWords = cleanWords.replace(rx, ' ').replace(/\s+/g, ' ').trim();
+        break;
+      }
+    }
+    if (detectedBrand) break;
+  }
+
+  let detectedModel = cleanWords;
+  if (detectedBrand) {
+    const catEntry = TIRE_VOICE_CATALOG.find(c => c.brand === detectedBrand);
+    const allModels = [...(catEntry?.models || []), ...(learned[detectedBrand] || [])];
+    const exactModel = allModels.find(m => m.toLowerCase() === cleanWords.toLowerCase());
+    if (exactModel) detectedModel = exactModel;
+    else if (detectedModel) detectedModel = detectedModel.replace(/\b\w/g, c => c.toUpperCase());
+  } else if (detectedModel) {
+    detectedModel = detectedModel.replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  const brandAndModel = [detectedBrand, detectedModel].filter(Boolean).join(' ').trim();
+  const idxCombined = (loadIndex || speedIdx) ? `${loadIndex}${speedIdx}` : '';
+  const finalSize = [baseSize, idxCombined, ...foundHoms].filter(Boolean).join(' ');
+  const autoNote = [dotStr, treadStr].filter(Boolean).join(' • ');
+
+  return { brand: brandAndModel, size: finalSize, autoNote, dot: dotVal, tread: treadVal };
+}
+/* === CZĘŚĆ B: MIKROFON I POCZEKALNIA === */
+let voiceContinuousMode = false;
+let activeSpeechRec = null;
+
+$('#voiceWaitingContinuousBtn')?.addEventListener('click', function () {
+  voiceContinuousMode = !voiceContinuousMode;
+  this.textContent = `🔁 Tryb ciągły: ${voiceContinuousMode ? 'WŁ' : 'WYŁ'}`;
+  this.classList.toggle('primary', voiceContinuousMode);
+});
+
+async function saveTireToWaitingRoom(parsed) {
+  if (!parsed.brand && !parsed.size) {
+    showAppToast('Nie rozpoznano marki ani rozmiaru opony. Spróbuj ponownie.', 'error');
+    return;
+  }
+
+  const maxOpNum = (tires || []).reduce((max, item) => {
+    const m = String(item.serial || '').match(/^OP-?(\d+)$/i);
+    const n = m ? Number(m[1]) : 0;
+    return (n > 0 && n < 100000 && n > max) ? n : max;
+  }, 0);
+  const autoSerial = `OP-${maxOpNum + 1}`;
+
+  if (parsed.brand) learnTireBrandModel(parsed.brand);
+
+  const tire = normalizeTire({
+    id: uid(),
+    serial: autoSerial,
+    brand: parsed.brand || 'Nieznana marka',
+    size: parsed.size || '',
+    status: 'Poczekalnia',
+    location: 'POCZEKALNIA',
+    notes: parsed.autoNote || '',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  });
+
+  setSyncStatus('Dodawanie na poczekalnię…');
+  await addRemote(tire);
+  trackSessionItem('tire', tire.serial);
+  await syncFromCloud({ allowMigration: false });
+  showAppToast(`⏳ Dodano do poczekalni: ${tire.brand} ${tire.size}`);
+}
+
+function startVoiceWaitingRoom() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    showAppToast('Twoja przeglądarka nie obsługuje rozpoznawania mowy (użyj Chrome / Edge).', 'error');
+    return;
+  }
+  if (activeSpeechRec) {
+    activeSpeechRec.stop();
+    return;
+  }
+
+  const rec = new SpeechRecognition();
+  activeSpeechRec = rec;
+  rec.lang = 'pl-PL';
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+
+  const btn = $('#voiceWaitingBtn');
+  const liveBox = $('#voiceLiveBox');
+  const liveTranscript = $('#voiceLiveTranscript');
+  const liveParsed = $('#voiceLiveParsed');
+
+  btn.textContent = '🛑 Słucham... (kliknij, aby przerwać)';
+  liveBox.style.display = 'block';
+  liveTranscript.textContent = 'Powiedz np.: "Michelin Pilot Sport 4 225 45 17 94Y gwiazdka dot 22 bieżnik 6 i pół"';
+  liveParsed.textContent = '';
+
+  let finalTranscript = '';
+
+  rec.onresult = (event) => {
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const tr = event.results[i].transcript;
+      if (event.results[i].isFinal) finalTranscript += tr + ' ';
+      else interim += tr;
+    }
+    const currentText = (finalTranscript || interim).trim();
+    liveTranscript.textContent = `Usłyszano: "${currentText}"`;
+    const preview = parseVoiceTireInput(currentText);
+    liveParsed.textContent = `Rozpoznano: ${preview.brand || '—'} | ${preview.size || '—'} | ${preview.autoNote || '—'}`;
+  };
+
+  rec.onerror = (e) => {
+    showAppToast('Błąd mikrofonu: ' + e.error, 'error');
+  };
+
+  rec.onend = async () => {
+    activeSpeechRec = null;
+    btn.textContent = '🎙️ Dyktuj oponę na poczekalnię';
+    const textToSave = finalTranscript.trim();
+    if (textToSave) {
+      const parsed = parseVoiceTireInput(textToSave);
+      try {
+        await saveTireToWaitingRoom(parsed);
+      } catch (err) {
+        showAppToast('Błąd zapisu na poczekalnię: ' + err.message, 'error');
+      }
+    }
+    setTimeout(() => {
+      if (!activeSpeechRec) liveBox.style.display = 'none';
+    }, 2500);
+
+    if (voiceContinuousMode && textToSave) {
+      setTimeout(() => startVoiceWaitingRoom(), 600);
+    }
+  };
+
+  rec.start();
+}
+
+$('#voiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
+
+function renderWaitingRoom() {
+  const listEl = $('#waitingRoomList');
+  const countEl = $('#waitingRoomCount');
+  if (!listEl || !countEl) return;
+
+  const waitingTires = (tires || []).filter(t =>
+    String(t.location || '').toUpperCase() === 'POCZEKALNIA' ||
+    String(t.status || '').toLowerCase() === 'poczekalnia'
+  );
+  countEl.textContent = waitingTires.length;
+
+  if (!waitingTires.length) {
+    listEl.innerHTML = '<div style="font-size:13px;color:#64748b">Poczekalnia jest pusta — kliknij mikrofon, aby szybko przyjąć pojedynki.</div>';
+    return;
+  }
+
+  const shelfOnlyTires = (tires || []).filter(t => String(t.location || '').toUpperCase() !== 'POCZEKALNIA');
+
+  listEl.innerHTML = waitingTires.map(t => {
+    const backupTires = tires;
+    tires = shelfOnlyTires;
+    const match = typeof findMatchingTireForPair === 'function' ? findMatchingTireForPair(t) : null;
+    tires = backupTires;
+
+    const suggestedShelf = typeof autoAssignTireShelf === 'function' ? autoAssignTireShelf(t.size) : '';
+    const matchLoc = match ? (typeof normalizeTireShelf === 'function' ? normalizeTireShelf(match.location) : match.location) : '';
+
+    return `<div style="background:#fff;border:1px solid ${match ? '#10b981' : '#e2e8f0'};border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div>
+        <div style="font-weight:700;color:#0f172a">
+          <span style="color:#64748b;font-size:12px">[${esc(t.serial)}]</span> ${esc(t.brand)} — <span style="color:#0f766e">${esc(t.size)}</span>
+        </div>
+        <div style="font-size:12px;color:#475569">${esc(t.notes || 'Brak dodatkowych uwag')}</div>
+        ${match ? `<div style="font-size:12px;color:#059669;font-weight:700;margin-top:3px">🎯 Pasująca sztuka na regale ${esc(matchLoc)}: ${esc(match.brand)} ${esc(match.size)} (${esc(match.serial)})</div>` : ''}
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${match ? `<button type="button" class="btn primary" style="background:#059669;border-color:#059669" data-wait-pair="${esc(t.id)}" data-match-serial="${esc(match.serial)}" data-match-loc="${esc(matchLoc)}">🔗 Sparuj i zdejmij (${esc(matchLoc)})</button>` : ''}
+        <button type="button" class="btn" data-wait-shelf="${esc(t.id)}" data-auto-shelf="${esc(suggestedShelf)}">
+          📦 Odłóż na półkę${suggestedShelf ? ` (${esc(suggestedShelf)})` : ''}
+        </button>
+        <button type="button" class="btn" data-edit="${esc(t.id)}" title="Edytuj dane">✏️</button>
+        <button type="button" class="btn danger" data-delete="${esc(t.id)}" title="Usuń">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+$('#waitingRoomList')?.addEventListener('click', async function (e) {
+  const pairBtn = e.target.closest('[data-wait-pair]');
+  const shelfBtn = e.target.closest('[data-wait-shelf]');
+  const editBtn = e.target.closest('[data-edit]');
+  const delBtn = e.target.closest('[data-delete]');
+
+  if (editBtn) { openTire(editBtn.dataset.edit); return; }
+  if (delBtn) {
+    const t = tires.find(x => x.id === delBtn.dataset.delete);
+    if (!t) return;
+    if (await showAppConfirm(`Usunąć ${t.serial} z poczekalni?`, { title: 'Usuń oponę', confirmText: 'Usuń' })) {
+      await deleteRemote(t.serial);
+      await syncFromCloud({ allowMigration: false });
+      showAppToast('Usunięto z poczekalni');
+    }
+    return;
+  }
+
+  if (pairBtn) {
+    const waitTire = tires.find(x => x.id === pairBtn.dataset.waitPair);
+    const matchSerial = pairBtn.dataset.matchSerial;
+    const matchLoc = pairBtn.dataset.matchLoc;
+    if (!waitTire) return;
+
+    const ok = await showAppConfirm(
+      `Skompletować parę z oponą ${matchSerial} (półka ${matchLoc})?\nObie opony zostaną zdjęte ze stanu pojedynków.`,
+      { title: '🎯 Kompletowanie pary', confirmText: 'Tak, zdejmij obie' }
+    );
+    if (!ok) return;
+
+    try {
+      setSyncStatus('Zdejmowanie pary z magazynu…');
+      await deleteRemote(matchSerial);
+      await deleteRemote(waitTire.serial);
+      await syncFromCloud({ allowMigration: false });
+      showAppToast(`Skompletowano parę! Zdjęto z półki ${matchLoc} oraz z poczekalni.`);
+    } catch (err) {
+      showAppToast('Błąd podczas parowania: ' + err.message, 'error');
+    }
+    return;
+  }
+
+  if (shelfBtn) {
+    const t = tires.find(x => x.id === shelfBtn.dataset.waitShelf);
+    if (!t) return;
+    const autoLoc = shelfBtn.dataset.autoShelf || '';
+    const chosenLoc = prompt(`Podaj lokalizację na regale dla ${t.brand} ${t.size}:`, autoLoc);
+    if (!chosenLoc || !chosenLoc.trim()) return;
+
+    try {
+      setSyncStatus('Przenoszenie na regał…');
+      const updated = {
+        ...t,
+        location: chosenLoc.trim(),
+        status: 'Na magazynie',
+        updatedAt: new Date().toISOString()
+      };
+      await updateRemote(updated);
+      await syncFromCloud({ allowMigration: false });
+      showAppToast(`Odłożono na półkę ${chosenLoc.trim()}`);
+    } catch (err) {
+      showAppToast('Nie udało się przenieść na półkę: ' + err.message, 'error');
+    }
+  }
+});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
