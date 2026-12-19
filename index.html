@@ -3855,7 +3855,7 @@ function startVoiceWaitingRoom() {
     session.rec = rec;
     activeSpeechRec = rec;
     rec.lang = 'pl-PL';
-    rec.continuous = false; // Stabilny tryb bez zawieszania — wznawia się sam po pauzie!
+    rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
 
@@ -3888,7 +3888,6 @@ function startVoiceWaitingRoom() {
         session.accumulated = `${session.accumulated} ${session.currentInterim}`.trim();
         session.currentInterim = '';
       }
-      // Jeśli użytkownik nie kliknął Stop i nie minęły 4s ciszy, mikrofon natychmiast słucha dalej!
       if (session.active) {
         setTimeout(() => spawnChunk(), 120);
       }
@@ -3907,6 +3906,8 @@ function startVoiceWaitingRoom() {
 
   spawnChunk();
 }
+
+$('#voiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
 
 
   rec.onend = async () => {
