@@ -4019,7 +4019,11 @@ async function fetchTireCatalogSuggestions() {
 }
 
 setTimeout(ensureTireCatalogLoaded, 800);
-
+  document.getElementById('quickBrand')?.addEventListener('input', () => {
+  selectedCatalogModelKey = '';
+  fetchTireCatalogSuggestions();
+});
+document.getElementById('quickSize')?.addEventListener('input', fetchTireCatalogSuggestions);
 
 </script>
 <datalist id="locationSuggestions"></datalist>
