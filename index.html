@@ -1497,16 +1497,25 @@ function parseQuickTireSpec(raw){
     return ' ';
   }).trim();
 
-  // 2. Jeśli reszta to sklejony ciąg: nośność (2-3 cyfry) + DOT (2 cyfry) + bieżnik (np. "102206,4")
+  // 2. Jeśli reszta to sklejony ciąg bez spacji:
+  // a) z przecinkiem: nośność (2-3 cyfry) + DOT (2 cyfry) + bieżnik (np. "102206,4")
+  // b) bez przecinka: nośność (2-3 cyfry) + DOT (2 cyfry) + bieżnik 2 cyfry (np. "1022064" -> "102 20 6,4")
   const compactTail = s.replace(/\s+/g, '');
-  const gluedTail = compactTail.match(/^(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
-  if(gluedTail){
-    s = `${gluedTail[1]} ${gluedTail[2]} ${gluedTail[3]}`;
+  const gluedTailComma = compactTail.match(/^(\d{2,3})(\d{2})(\d{1,2}[,\.]\d)$/);
+  const gluedTailNoComma = compactTail.match(/^(\d{2,3})(\d{2})(\d{2})$/);
+  if(gluedTailComma){
+    s = `${gluedTailComma[1]} ${gluedTailComma[2]} ${gluedTailComma[3]}`;
+  } else if(gluedTailNoComma){
+    const rawMm = gluedTailNoComma[3];
+    s = `${gluedTailNoComma[1]} ${gluedTailNoComma[2]} ${rawMm[0]},${rawMm[1]}`;
   } else {
     s = s.replace(/(\d{2})(\d{1,2}[,\.]\d)$/, '$1 $2');
   }
 
-  // 3. Bieżnik (np. "6,4" lub "6.4")
+  // 3. Jeśli na samym końcu po spacji (za DOT lub nośnością) stoją dwie cyfry bieżnika bez przecinka (np. "102 20 63" -> "102 20 6,3")
+  s = s.replace(/^(\d{2,3}(?:[RSTUHVWY])?\s+(?:20)?\d{2})\s+(\d)(\d)(?:\s*mm)?$/i, '$1 $2,$3');
+
+  // 4. Bieżnik (np. "6,4" lub "6.4")
   let treadStr='', treadVal='';
   s=s.replace(/(?:^|\s)(\d{1,2}[,\.]\d)\s*(?:mm)?(?=\s|$)/i, (_,val)=>{
     const num=parseFloat(val.replace(',','.'));
@@ -1521,7 +1530,7 @@ function parseQuickTireSpec(raw){
     return ' '+val+' ';
   });
 
-  // 4. Indeks nośności + opcjonalna litera prędkości wpisana ręcznie (np. "102" lub "102H")
+  // 5. Indeks nośności + opcjonalna litera prędkości wpisana ręcznie (np. "102" lub "102H")
   let loadIndex='', typedSpeed='';
   s=s.replace(/(?:^|\s)(\d{2,3})([RSTUHVWY])?(?=\s|$)/i, (_,li,sp)=>{
     const n=Number(li);
@@ -1533,7 +1542,7 @@ function parseQuickTireSpec(raw){
     return ' '+li+(sp||'')+' ';
   });
 
-  // 5. Rok DOT (2 cyfry np. 20 lub 4 cyfry np. 2020)
+  // 6. Rok DOT (2 cyfry np. 20 lub 4 cyfry np. 2020)
   let dotStr='', dotVal='';
   s=s.replace(/(?:^|\s)(?:20)?(\d{2})(?=\s|$)/, (_,yr)=>{
     const y=Number(yr);
@@ -1553,6 +1562,7 @@ function parseQuickTireSpec(raw){
 
   return { size: finalSize, autoNote, loadIndex, dot: dotVal, tread: treadVal };
 }
+
 
 
 function updateTirePreview(){
