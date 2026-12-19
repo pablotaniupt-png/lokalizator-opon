@@ -3998,14 +3998,39 @@ function renderCatalogSizeChips() {
     return;
   }
 
-  const variants = lastCatalogMatches.filter(m => `${m.brand}|${m.model}|${m.season}` === selectedCatalogModelKey);
+  // Filtrujemy po wybranym modelu + ewentualnie wybranej średnicy z kafelków (14"-22") + wpisanym początku szerokości
+  const rawSize = String(document.getElementById('quickSize')?.value || '').trim();
+  const widthPrefixMatch = rawSize.match(/^(\d{2,3})/);
+  const widthPrefix = widthPrefixMatch ? widthPrefixMatch[1] : '';
+
+  let variants = lastCatalogMatches.filter(m => {
+    if (`${m.brand}|${m.model}|${m.season}` !== selectedCatalogModelKey) return false;
+    if (selectedTireDia) {
+      const mDia = String(m.size || '').match(/R(\d{2})/i);
+      if (!mDia || mDia[1] !== selectedTireDia) return false;
+    }
+    if (widthPrefix && !String(m.size || '').startsWith(widthPrefix)) return false;
+    return true;
+  });
+
+  // Sortujemy rozmiary rosnąco: najpierw średnica (R14 -> R23), potem szerokość (175 -> 315), potem profil
+  variants = [...variants].sort((a, b) => {
+    const parseS = (sz) => {
+      const m = String(sz || '').match(/(\d{3})\/(\d{2})\s*R(\d{2})/i);
+      return m ? [Number(m[3]), Number(m[1]), Number(m[2])] :;
+    };
+    const [dA, wA, pA] = parseS(a.size);
+    const [dB, wB, pB] = parseS(b.size);
+    return (dA - dB) || (wA - wB) || (pA - pB);
+  });
+
   if (!variants.length) {
     sizesBox.style.display = 'none';
     sizesBox.innerHTML = '';
     return;
   }
 
-  sizesBox.innerHTML = `<span class="label" style="width:100%;font-size:12px;font-weight:700;color:#0f5145">2. Wybierz rozmiar i nośność (${variants.length}):</span>` +
+  sizesBox.innerHTML = `<span class="label" style="width:100%;font-size:12px;font-weight:700;color:#0f5145">2. Wybierz rozmiar i nośność (${variants.length}${selectedTireDia ? ' dla ' + selectedTireDia + '"' : ''}):</span>` +
     variants.map((v, idx) => {
       const idxBadge = `${v.loadIndex || ''}${v.speedIndex || ''}`.trim();
       return `<button type="button" class="btn" data-cat-size-idx="${idx}" style="padding:8px 12px;font-size:13.5px;background:#fff;border:1.5px solid #176b5b;color:#18212b;font-weight:700">${esc(v.size)} <span class="badge" style="margin-left:4px">${esc(idxBadge)}</span></button>`;
@@ -4036,6 +4061,7 @@ function renderCatalogSizeChips() {
     });
   });
 }
+
 
 async function fetchTireCatalogSuggestions() {
   const boxes = ensureCatalogContainers();
