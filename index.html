@@ -183,6 +183,20 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 <button type="button" class="btn" id="voiceFillTireBtn" style="background:#176b5b;color:#fff;font-weight:700">🎤 Dyktuj oponę</button>
   <form id="quickTireForm" style="margin-top:16px">
+<div class="field full">
+  <label>0. Średnica felgi (opcjonalnie — zawęża modele i wybiera strefę regałów)</label>
+  <div id="tireDiameterTiles" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="14">14"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="15">15"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="16">16"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="17">17"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="18">18"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="19">19"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="20">20"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="21">21"</button>
+    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="22">22"</button>
+  </div>
+</div>
 <div class="form-grid">
 <div class="field full">
 <label>1. Marka (i opcjonalnie model)</label>
@@ -197,6 +211,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 <input id="quickBrand" placeholder="Wybrana marka (opcjonalnie dopisz model)">
 <div id="tireCatalogModelsBox" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+  <div id="tireCatalogSizesBox" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
 </div>
 <div class="field full">
 <label>2. Rozmiar + Nośność + Rok DOT + Bieżnik <span class="label" style="display:inline">(same liczby, np. <b>2753520 102 20 6,3</b>)</span></label>
@@ -3810,8 +3825,79 @@ $('#waitingRoomList')?.addEventListener('click', async function (e) {
 let tireCatalogTimer = null;
 let tireCatalogSeq = 0;
 
+let selectedTireDia = '';
+let lastCatalogMatches = [];
+let selectedCatalogModelKey = '';
+
+document.querySelectorAll('[data-tire-dia]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const wasActive = btn.classList.contains('primary');
+    document.querySelectorAll('[data-tire-dia]').forEach(b => b.classList.remove('primary'));
+    selectedTireDia = wasActive ? '' : btn.dataset.tireDia;
+    if (!wasActive) btn.classList.add('primary');
+    selectedCatalogModelKey = '';
+
+    // Aktualizujemy strefę regałów od razu po kliknięciu średnicy
+    const sizeInp = document.getElementById('quickSize');
+    if (sizeInp && selectedTireDia && !sizeInp.value.trim()) {
+      sizeInp.placeholder = `Wybrano ${selectedTireDia}" — wpisz np. 22545 94 21 6,5 lub wybierz rozmiar z listy`;
+    }
+    if (typeof refreshTireShelfUI === 'function') refreshTireShelfUI();
+    fetchTireCatalogSuggestions();
+  });
+});
+
+function renderCatalogSizeChips() {
+  const sizesBox = document.getElementById('tireCatalogSizesBox');
+  if (!sizesBox) return;
+  if (!selectedCatalogModelKey || !lastCatalogMatches.length) {
+    sizesBox.style.display = 'none';
+    sizesBox.innerHTML = '';
+    return;
+  }
+
+  const variants = lastCatalogMatches.filter(m => `${m.brand}|${m.model}|${m.season}` === selectedCatalogModelKey);
+  if (!variants.length) {
+    sizesBox.style.display = 'none';
+    sizesBox.innerHTML = '';
+    return;
+  }
+
+  sizesBox.innerHTML = `<span class="label" style="width:100%;font-size:12px;font-weight:700;color:#0f5145">2. Wybierz rozmiar i nośność (${variants.length}):</span>` +
+    variants.map((v, idx) => {
+      const idxBadge = `${v.loadIndex || ''}${v.speedIndex || ''}`.trim();
+      return `<button type="button" class="btn" data-cat-size-idx="${idx}" style="padding:8px 12px;font-size:13.5px;background:#fff;border:1.5px solid #176b5b;color:#18212b;font-weight:700">${esc(v.size)} <span class="badge" style="margin-left:4px">${esc(idxBadge)}</span></button>`;
+    }).join('');
+  sizesBox.style.display = 'flex';
+
+  sizesBox.querySelectorAll('[data-cat-size-idx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const picked = variants[Number(btn.dataset.catSizeIdx)];
+      if (!picked) return;
+
+      const sizeInp = document.getElementById('quickSize');
+      if (sizeInp) {
+        sizeInp.value = `${picked.size} ${picked.loadIndex || ''}`.trim() + ' ';
+        sizeInp.dispatchEvent(new Event('input', { bubbles: true }));
+        sizeInp.focus();
+      }
+
+      if (picked.speedIndex) {
+        document.querySelectorAll('[data-speed-idx]').forEach(spBtn => {
+          spBtn.classList.toggle('primary', spBtn.dataset.speedIdx === picked.speedIndex.toUpperCase());
+        });
+      }
+
+      if (typeof updateTirePreview === 'function') updateTirePreview();
+      if (typeof refreshTireShelfUI === 'function') refreshTireShelfUI();
+      showAppToast(`Wstawiono ${picked.size} ${picked.loadIndex}${picked.speedIndex} — dopisz tylko rok DOT i bieżnik!`, 'info');
+    });
+  });
+}
+
 async function fetchTireCatalogSuggestions() {
   const box = document.getElementById('tireCatalogModelsBox');
+  const sizesBox = document.getElementById('tireCatalogSizesBox');
   if (!box) return;
 
   const brandRaw = String(document.getElementById('quickBrand')?.value || '').trim();
@@ -3821,10 +3907,12 @@ async function fetchTireCatalogSuggestions() {
   const rawSize = String(document.getElementById('quickSize')?.value || '').trim();
   const sizeMatch = rawSize.match(/^(\d{3})\s*[\/\-]?\s*(\d{2})\s*(?:[\/\-]|[rR]\s*)?(\d{2})/);
   const sizeQuery = sizeMatch ? `${sizeMatch[1]}/${sizeMatch[2]}R${sizeMatch[3]}` : '';
+  const activeDia = sizeMatch ? sizeMatch[3] : selectedTireDia;
 
-  if (!brandFirstWord && !sizeQuery) {
+  if (!brandFirstWord && !sizeQuery && !activeDia) {
     box.style.display = 'none';
     box.innerHTML = '';
+    if (sizesBox) { sizesBox.style.display = 'none'; sizesBox.innerHTML = ''; }
     return;
   }
 
@@ -3834,31 +3922,32 @@ async function fetchTireCatalogSuggestions() {
       action: 'lookupTireCatalog',
       brand: brandFirstWord || '',
       model: modelRest || '',
-      size: sizeQuery || ''
+      size: sizeQuery || '',
+      diameter: activeDia || ''
     });
-
     if (seq !== tireCatalogSeq) return;
 
-    const matches = (res && Array.isArray(res.matches)) ? res.matches : [];
-    if (!matches.length) {
+    lastCatalogMatches = (res && Array.isArray(res.matches)) ? res.matches : [];
+    if (!lastCatalogMatches.length) {
       box.style.display = 'none';
       box.innerHTML = '';
+      if (sizesBox) { sizesBox.style.display = 'none'; sizesBox.innerHTML = ''; }
       return;
     }
 
-    // Grupujemy unikalne modele (Marka + Model + Sezon)
     const uniqueModels = new Map();
-    matches.forEach(m => {
+    lastCatalogMatches.forEach(m => {
       const key = `${m.brand}|${m.model}|${m.season}`;
       if (!uniqueModels.has(key)) uniqueModels.set(key, m);
     });
 
-    const list = [...uniqueModels.values()].slice(0, 12);
-    box.innerHTML = `<span class="label" style="width:100%;font-size:12px;font-weight:700;color:#0f5145">Modele z katalogu (${list.length}):</span>` +
+    const list = [...uniqueModels.values()].slice(0, 15);
+    box.innerHTML = `<span class="label" style="width:100%;font-size:12px;font-weight:700;color:#0f5145">1. Wybierz model z katalogu${activeDia ? ' (' + activeDia + '")' : ''}:</span>` +
       list.map((m, idx) => {
+        const key = `${m.brand}|${m.model}|${m.season}`;
+        const isSel = key === selectedCatalogModelKey;
         const badgeSeason = m.season ? ` • ${esc(m.season)}` : '';
-        const specHint = (sizeQuery && (m.loadIndex || m.speedIndex)) ? ` [${esc(m.loadIndex)}${esc(m.speedIndex)}]` : '';
-        return `<button type="button" class="btn" data-cat-model-idx="${idx}" style="padding:6px 11px;font-size:13px;background:#f0f7f5;border-color:#99c7bc;color:#0f5145">${esc(m.brand)} <b>${esc(m.model)}</b>${badgeSeason}${specHint}</button>`;
+        return `<button type="button" class="btn" data-cat-model-idx="${idx}" style="padding:7px 12px;font-size:13.5px;background:${isSel ? '#176b5b' : '#f0f7f5'};border-color:#176b5b;color:${isSel ? '#fff' : '#0f5145'}">${esc(m.brand)} <b>${esc(m.model)}</b>${badgeSeason}</button>`;
       }).join('');
     box.style.display = 'flex';
 
@@ -3867,18 +3956,10 @@ async function fetchTireCatalogSuggestions() {
         const picked = list[Number(btn.dataset.catModelIdx)];
         if (!picked) return;
 
+        selectedCatalogModelKey = `${picked.brand}|${picked.model}|${picked.season}`;
         const brandInp = document.getElementById('quickBrand');
         if (brandInp) brandInp.value = `${picked.brand} ${picked.model}`.trim();
 
-        // Ustawiamy fabryczny indeks prędkości, jeśli pasuje do wybranego rozmiaru
-        if (sizeQuery && picked.speedIndex) {
-          document.querySelectorAll('[data-speed-idx]').forEach(spBtn => {
-            const isMatch = spBtn.dataset.speedIdx === picked.speedIndex.toUpperCase();
-            spBtn.classList.toggle('primary', isMatch);
-          });
-        }
-
-        // Dopisujemy sezon do uwag, jeśli jeszcze go tam nie ma
         const notesInp = document.getElementById('quickNotes');
         if (notesInp && picked.season) {
           const curNotes = notesInp.value.trim();
@@ -3887,33 +3968,21 @@ async function fetchTireCatalogSuggestions() {
           }
         }
 
-        if (typeof updateTirePreview === 'function') updateTirePreview();
-        box.style.display = 'none';
-        document.getElementById('quickSize')?.focus();
-        showAppToast(`Wybrano: ${picked.brand} ${picked.model}`, 'info');
+        // Podświetlamy wybrany kafelek modelu i rozwijamy poniżej kafelki jego rozmiarów
+        box.querySelectorAll('[data-cat-model-idx]').forEach((b, i) => {
+          const active = i === Number(btn.dataset.catModelIdx);
+          b.style.background = active ? '#176b5b' : '#f0f7f5';
+          b.style.color = active ? '#fff' : '#0f5145';
+        });
+        renderCatalogSizeChips();
       });
     });
+
+    if (selectedCatalogModelKey) renderCatalogSizeChips();
   } catch (err) {
     console.warn('Lookup KatalogOpon:', err);
   }
 }
-
-document.querySelectorAll('[data-tire-brand]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    clearTimeout(tireCatalogTimer);
-    tireCatalogTimer = setTimeout(fetchTireCatalogSuggestions, 50);
-  });
-});
-
-document.getElementById('quickBrand')?.addEventListener('input', () => {
-  clearTimeout(tireCatalogTimer);
-  tireCatalogTimer = setTimeout(fetchTireCatalogSuggestions, 300);
-});
-
-document.getElementById('quickSize')?.addEventListener('input', () => {
-  clearTimeout(tireCatalogTimer);
-  tireCatalogTimer = setTimeout(fetchTireCatalogSuggestions, 350);
-});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
