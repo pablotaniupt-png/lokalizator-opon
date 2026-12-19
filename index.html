@@ -283,13 +283,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </tr></thead><tbody id="tireRows"></tbody></table></div>
 </div>
 
-<div class="card" style="margin-top:16px">
-<div><h2 style="margin:0 0 4px">Lista opon</h2><div class="label">Wyszukuj, filtruj i edytuj zapisane opony.</div></div>
-<div class="toolbar"><input id="search" class="search" placeholder="Szukaj po numerze, marce, modelu lub rozmiarze"><select id="filterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select></div>
-<div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th>
-<th>Lokalizacja</th><th>Uwagi (DOT / mm)</th><th>Akcje</th>
-</tr></thead><tbody id="tireRows"></tbody></table></div>
-</div>
 </section>
 
 <section id="rims" class="view">
@@ -336,7 +329,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </div>
 <div class="actions"><button class="btn" type="button" id="saveAndAddSecondAxleBtn" style="padding:12px 16px;font-weight:700;border-color:#176b5b;color:#176b5b">+ Zapisz i dodaj 2. oś</button>
 <button class="btn primary save-main" type="submit">+ Zapisz felgi</button>
-
+<div class="actions">
 <div class="label" style="text-align:right;margin-top:8px">Wymagane są tylko ilość i lokalizacja. Styling, rozmiar, numer OEM i uwagi są opcjonalne.</div>
 </form>
 </div>
@@ -3586,8 +3579,33 @@ $('#voiceWaitingContinuousBtn')?.addEventListener('click', function () {
   this.classList.toggle('primary', voiceContinuousMode);
 });
 
+function buildFullWaitingTireFromSpeech(rawText) {
+  const spoken = typeof parseSpokenTireSentence === 'function'
+    ? parseSpokenTireSentence(rawText)
+    : { foundBrand: '', compactSpec: '', speedIdx: '', homs: [] };
+
+  let fullSize = '';
+  let autoNote = '';
+
+  if (spoken.compactSpec && typeof parseQuickTireSpec === 'function') {
+    const q = parseQuickTireSpec(spoken.compactSpec);
+    const sizeMatch = String(q.size || '').match(/^(\d{3}\/\d{2}\s*R\d{2})/i);
+    const baseSize = sizeMatch ? sizeMatch[1] : '';
+    const idxPart = (q.loadIndex || spoken.speedIdx) ? `${q.loadIndex || ''}${spoken.speedIdx || ''}` : '';
+    const homPart = Array.isArray(spoken.homs) && spoken.homs.length ? spoken.homs.join(' ') : '';
+    fullSize = [baseSize, idxPart, homPart].filter(Boolean).join(' ');
+    autoNote = q.autoNote || '';
+  }
+
+  return {
+    brand: String(spoken.foundBrand || '').trim(),
+    size: fullSize.trim(),
+    autoNote: autoNote.trim()
+  };
+}
+
 async function saveTireToWaitingRoom(parsed) {
-  if (!parsed.brand && !parsed.size) {
+  if (!parsed || (!parsed.brand && !parsed.size)) {
     showAppToast('Nie rozpoznano marki ani rozmiaru opony. Spróbuj ponownie.', 'error');
     return;
   }
@@ -3599,7 +3617,9 @@ async function saveTireToWaitingRoom(parsed) {
   }, 0);
   const autoSerial = `OP-${maxOpNum + 1}`;
 
-  if (parsed.brand) learnTireBrandModel(parsed.brand);
+  if (parsed.brand && typeof learnTireBrandModel === 'function') {
+    learnTireBrandModel(parsed.brand);
+  }
 
   const tire = normalizeTire({
     id: uid(),
@@ -3627,6 +3647,7 @@ function startVoiceWaitingRoom() {
     return;
   }
   if (activeSpeechRec) {
+    activeSpeechRec.manualStop = true;
     activeSpeechRec.stop();
     return;
   }
@@ -3634,6 +3655,7 @@ function startVoiceWaitingRoom() {
   const rec = new SpeechRecognition();
   activeSpeechRec = rec;
   rec.lang = 'pl-PL';
+  rec.continuous = true;     // Nie ucina nagrywania przy pauzach w trakcie mówienia!
   rec.interimResults = true;
   rec.maxAlternatives = 1;
 
@@ -3646,28 +3668,42 @@ function startVoiceWaitingRoom() {
   const liveParsed = $('#voiceLiveParsed');
   const dashLiveParsed = $('#dashVoiceLiveParsed');
 
-  if (btn) btn.textContent = '🛑 Słucham... (kliknij, aby przerwać)';
-  if (dashBtn) dashBtn.textContent = '🛑 Słucham... (kliknij, aby przerwać)';
+  if (btn) { btn.textContent = '🛑 Zakończ i zapisz oponę'; btn.style.background = '#b42318'; btn.style.color = '#fff'; }
+  if (dashBtn) { dashBtn.textContent = '🛑 Zakończ i zapisz oponę'; dashBtn.style.background = '#b42318'; dashBtn.style.color = '#fff'; }
   if (liveBox) liveBox.style.display = 'block';
   if (dashLiveBox) dashLiveBox.style.display = 'block';
 
-  const hintText = 'Powiedz np.: "Michelin Pilot Sport 4 225 45 17 94Y gwiazdka dot 22 bieżnik 6 i pół"';
+  const hintText = 'Mów spokojnie (np. "Michelin Pilot Alpin 5 225 45 17 94V gwiazdka dot 22 bieżnik 6,5"), a gdy skończysz — kliknij czerwony przycisk.';
   if (liveTranscript) liveTranscript.textContent = hintText;
   if (dashLiveTranscript) dashLiveTranscript.textContent = hintText;
   if (liveParsed) liveParsed.textContent = '';
   if (dashLiveParsed) dashLiveParsed.textContent = '';
 
   let finalTranscript = '';
+  let silenceTimer = null;
+
+  const resetSilenceTimer = () => {
+    clearTimeout(silenceTimer);
+    // Po 4 sekundach ciszy po wypowiedzeniu zdania automatycznie kończy i zapisuje
+    if (finalTranscript.trim()) {
+      silenceTimer = setTimeout(() => {
+        if (activeSpeechRec === rec) rec.stop();
+      }, 4000);
+    }
+  };
 
   rec.onresult = (event) => {
     let interim = '';
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const tr = event.results[i].transcript;
-      if (event.results[i].isFinal) finalTranscript += tr + ' ';
-      else interim += tr;
+      if (event.results[i].isFinal) {
+        finalTranscript += tr + ' ';
+      } else {
+        interim += tr;
+      }
     }
-    const currentText = (finalTranscript || interim).trim();
-    const preview = parseVoiceTireInput(currentText);
+    const currentText = (finalTranscript + interim).trim();
+    const preview = buildFullWaitingTireFromSpeech(currentText);
     const heardLine = `Usłyszano: "${currentText}"`;
     const parsedLine = `Rozpoznano: ${preview.brand || '—'} | ${preview.size || '—'} | ${preview.autoNote || '—'}`;
 
@@ -3675,35 +3711,43 @@ function startVoiceWaitingRoom() {
     if (dashLiveTranscript) dashLiveTranscript.textContent = heardLine;
     if (liveParsed) liveParsed.textContent = parsedLine;
     if (dashLiveParsed) dashLiveParsed.textContent = parsedLine;
+
+    resetSilenceTimer();
   };
 
   rec.onerror = (e) => {
-    showAppToast('Błąd mikrofonu: ' + e.error, 'error');
+    if (e.error !== 'aborted' && e.error !== 'no-speech') {
+      showAppToast('Błąd mikrofonu: ' + e.error, 'error');
+    }
   };
 
   rec.onend = async () => {
+    clearTimeout(silenceTimer);
+    const wasManualStop = Boolean(rec.manualStop);
     activeSpeechRec = null;
-    if (btn) btn.textContent = '🎙️ Dyktuj oponę na poczekalnię';
-    if (dashBtn) dashBtn.textContent = '🎙️ Dyktuj na poczekalnię';
+
+    if (btn) { btn.textContent = '🎙️ Dyktuj oponę na poczekalnię'; btn.style.background = ''; btn.style.color = ''; }
+    if (dashBtn) { dashBtn.textContent = '🎙️ Dyktuj na poczekalnię'; dashBtn.style.background = ''; dashBtn.style.color = ''; }
 
     const textToSave = finalTranscript.trim();
     if (textToSave) {
-      const parsed = parseVoiceTireInput(textToSave);
+      const parsed = buildFullWaitingTireFromSpeech(textToSave);
       try {
         await saveTireToWaitingRoom(parsed);
       } catch (err) {
         showAppToast('Błąd zapisu na poczekalnię: ' + err.message, 'error');
       }
     }
+
     setTimeout(() => {
       if (!activeSpeechRec) {
         if (liveBox) liveBox.style.display = 'none';
         if (dashLiveBox) dashLiveBox.style.display = 'none';
       }
-    }, 2500);
+    }, 3000);
 
-    if (voiceContinuousMode && textToSave) {
-      setTimeout(() => startVoiceWaitingRoom(), 600);
+    if (voiceContinuousMode && textToSave && !wasManualStop) {
+      setTimeout(() => startVoiceWaitingRoom(), 800);
     }
   };
 
@@ -3716,6 +3760,7 @@ $('#dashGoWaitingBtn')?.addEventListener('click', () => {
   showView('tires');
   setTimeout(() => $('#waitingRoomPanel')?.scrollIntoView({ behavior: 'smooth' }), 100);
 });
+
 
 function renderWaitingRoom() {
   const listEl = $('#waitingRoomList');
