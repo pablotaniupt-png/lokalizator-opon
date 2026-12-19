@@ -3815,7 +3815,9 @@ async function fetchTireCatalogSuggestions() {
   if (!box) return;
 
   const brandRaw = String(document.getElementById('quickBrand')?.value || '').trim();
-  const [brandFirstWord] = brandRaw.split(/\s+/);
+  const parts = brandRaw.split(/\s+/);
+  const brandFirstWord = parts[0] || '';
+  const modelRest = parts.slice(1).join(' ');
   const rawSize = String(document.getElementById('quickSize')?.value || '').trim();
   const sizeMatch = rawSize.match(/^(\d{3})\s*[\/\-]?\s*(\d{2})\s*(?:[\/\-]|[rR]\s*)?(\d{2})/);
   const sizeQuery = sizeMatch ? `${sizeMatch[1]}/${sizeMatch[2]}R${sizeMatch[3]}` : '';
@@ -3831,8 +3833,10 @@ async function fetchTireCatalogSuggestions() {
     const res = await jsonp({
       action: 'lookupTireCatalog',
       brand: brandFirstWord || '',
+      model: modelRest || '',
       size: sizeQuery || ''
     });
+
     if (seq !== tireCatalogSeq) return;
 
     const matches = (res && Array.isArray(res.matches)) ? res.matches : [];
