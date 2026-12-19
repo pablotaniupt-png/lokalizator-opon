@@ -4198,6 +4198,72 @@ document.getElementById('quickRimStyling')?.addEventListener('input', function (
   fetchTireCatalogSuggestions();
 });
 document.getElementById('quickSize')?.addEventListener('input', fetchTireCatalogSuggestions);
+async function lookupRimByStyling(rawStyling, prefix) {
+  const digits = String(rawStyling || '').replace(/\D/g, '');
+  const box = document.getElementById(`${prefix}StylingOptions`);
+  if (!digits) {
+    if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+    return;
+  }
+
+  try {
+    const res = await jsonp({ action: 'lookupByStyling', styling: digits });
+    const matches = (res && Array.isArray(res.matches)) ? res.matches : [];
+    if (!matches.length) {
+      if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+      return;
+    }
+
+    const applyVariant = (m) => {
+      const oemInp = document.getElementById(`${prefix}Product`);
+      const sizeInp = document.getElementById(`${prefix}Size`);
+      const notesInp = document.getElementById(`${prefix}Notes`);
+      if (oemInp && m.productNumber) oemInp.value = m.productNumber;
+      if (sizeInp && m.size) sizeInp.value = m.size;
+      if (notesInp && m.notes) notesInp.value = m.notes;
+    };
+
+    if (matches.length === 1) {
+      applyVariant(matches[0]);
+      if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+      return;
+    }
+
+    if (box) {
+      box.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-top:10px;width:100%';
+      box.innerHTML = `<div style="font-size:12px;font-weight:700;color:#0f5145">Wybierz wariant dla Styling ${esc(digits)} (${matches.length}):</div>` +
+        matches.map((m, idx) => `
+          <button type="button" class="styling-option" data-st-var-idx="${idx}" style="width:100%;max-width:100%;box-sizing:border-box">
+            <div style="text-align:left">
+              <strong>OEM: ${esc(m.productNumber || '—')}</strong> • <span>${esc(m.size || '—')}</span>
+              <div style="font-size:12px;color:#475467;margin-top:2px">${esc(m.notes || '')}</div>
+            </div>
+            <span class="badge">Wybierz</span>
+          </button>
+        `).join('');
+
+      box.querySelectorAll('[data-st-var-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const picked = matches[Number(btn.dataset.stVarIdx)];
+          if (picked) {
+            applyVariant(picked);
+            box.style.display = 'none';
+            showAppToast(`Wybrano OEM: ${picked.productNumber || '—'}`, 'info');
+          }
+        });
+      });
+    }
+  } catch (e) {
+    console.warn('lookupRimByStyling:', e);
+  }
+}
+
+let rimStylingDebounce = null;
+document.getElementById('quickRimStyling')?.addEventListener('input', function () {
+  clearTimeout(rimStylingDebounce);
+  const val = this.value.trim();
+  rimStylingDebounce = setTimeout(() => lookupRimByStyling(val, 'quickRim'), 250);
+});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
