@@ -1,6 +1,5 @@
 <!doctype html>
-<html lang="pl">
-<head>
+<html lang="pl"
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111827">
@@ -788,32 +787,67 @@ function locations(){return [...new Set(tires.map(t=>String(t.location||'').trim
 function showView(name){$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$$('.view').forEach(v=>v.classList.toggle('active',v.id===name));render();;}
 
 function render(){
-  const locs=locations();
-  const selectedLocation=$('#filterLocation').value;
+  const locs = locations();
+  const selectedLocation = $('#filterLocation')?.value || '';
+  if ($('#filterLocation')) {
+    $('#filterLocation').innerHTML = '<option value="">Wszystkie lokalizacje</option>' + locs.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    if (locs.includes(selectedLocation)) $('#filterLocation').value = selectedLocation;
+  }
 
+  const brands = [...new Set((tires || []).map(t => String(t.brand || '').trim().split(/\s+/)[0]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pl'));
+  const brandSel = $('#filterBrand');
+  const selectedBrand = brandSel?.value || '';
+  if (brandSel) {
+    brandSel.innerHTML = '<option value="">Wszystkie marki</option>' + brands.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+    if (brands.includes(selectedBrand)) brandSel.value = selectedBrand;
+  }
 
-  $('#filterLocation').innerHTML='<option value="">Wszystkie lokalizacje</option>'+locs.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
-  if(locs.includes(selectedLocation))$('#filterLocation').value=selectedLocation;
-  const q=$('#search').value.trim().toLowerCase(),fl=$('#filterLocation').value;
-   const rows=tires.filter(t=>{
-    const isWaiting = String(t.location||'').toUpperCase()==='POCZEKALNIA';
-    if(isWaiting && fl!=='POCZEKALNIA') return false;
-    const text=[t.serial,t.brand,t.size,t.location,t.notes].join(' ').toLowerCase();
-    return(!q||text.includes(q))&&(!fl||t.location===fl);
+  const extractBaseSize = (sz) => {
+    const m = String(sz || '').match(/(\d{3}\/\d{2}\s*R\d{2})/i);
+    return m ? m[1].replace(/\s+/g, ' ').toUpperCase() : String(sz || '').trim();
+  };
+  const sizes = [...new Set((tires || []).map(t => extractBaseSize(t.size)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pl', { numeric: true }));
+  const sizeSel = $('#filterSize');
+  const selectedSize = sizeSel?.value || '';
+  if (sizeSel) {
+    sizeSel.innerHTML = '<option value="">Wszystkie rozmiary</option>' + sizes.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if (sizes.includes(selectedSize)) sizeSel.value = selectedSize;
+  }
+
+  const q = ($('#search')?.value || '').trim().toLowerCase();
+  const fl = $('#filterLocation')?.value || '';
+  const fb = ($('#filterBrand')?.value || '').toLowerCase();
+  const fs = $('#filterSize')?.value || '';
+
+  const rows = (tires || []).filter(t => {
+    const isWaiting = String(t.location || '').toUpperCase() === 'POCZEKALNIA';
+    if (isWaiting && fl !== 'POCZEKALNIA') return false;
+    const text = [t.serial, t.brand, t.size, t.location, t.notes].join(' ').toLowerCase();
+    if (q && !text.includes(q)) return false;
+    if (fl && t.location !== fl) return false;
+    if (fb && !String(t.brand || '').toLowerCase().startsWith(fb)) return false;
+    if (fs && extractBaseSize(t.size) !== fs) return false;
+    return true;
   });
 
-    $('#tireRows').innerHTML=rows.length?rows.map(t=>{
-    const cleanLoc = normalizeTireShelf(t.location);
-    const displayLoc = (!cleanLoc || /^magazyn$/i.test(cleanLoc) || /^na\s*magazynie$/i.test(cleanLoc))
-      ? '<span style="color:#b45309;font-weight:600;">Brak półki</span>'
-      : esc(cleanLoc);
-    return `<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand||'—')}</td><td>${esc(t.size||'—')}</td><td class="loc">${displayLoc}</td><td>${esc(t.notes||'—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`;
-  }).join(''):'<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
+  if ($('#tireRows')) {
+    $('#tireRows').innerHTML = rows.length ? rows.map(t => {
+      const cleanLoc = normalizeTireShelf(t.location);
+      const displayLoc = (!cleanLoc || /^magazyn$/i.test(cleanLoc) || /^na\s*magazynie$/i.test(cleanLoc))
+        ? '<span style="color:#b45309;font-weight:600;">Brak półki</span>'
+        : esc(cleanLoc);
+      return `<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand || '—')}</td><td>${esc(t.size || '—')}</td><td class="loc">${displayLoc}</td><td>${esc(t.notes || '—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
+  }
 
-  const dl=$('#locationSuggestions');
-  if(dl)dl.innerHTML=locs.map(l=>`<option value="${esc(l)}"></option>`).join('');
-  renderWaitingRoom();
+  const dl = $('#locationSuggestions');
+  if (dl) dl.innerHTML = locs.map(l => `<option value="${esc(l)}"></option>`).join('');
+  if (typeof renderWaitingRoom === 'function') renderWaitingRoom();
 }
+
+$('#filterBrand')?.addEventListener('change', render);
+$('#filterSize')?.addEventListener('change', render);
+
 
 function rimLocations(){return [...new Set(rims.map(r=>String(r.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));}
 
