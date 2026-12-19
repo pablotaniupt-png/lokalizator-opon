@@ -245,7 +245,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div class="field full"><label>Dodatkowe uwagi (opcjonalnie)</label><textarea id="quickNotes" rows="2" placeholder="DOT i bieżnik (±0,5 mm) dopiszą się automatycznie"></textarea></div>
 </div>
 <div class="actions">
-<button class="btn" type="button" id="resetQuickTireBtn">Nowa opona</button>
 <button class="btn primary save-main" type="submit">+ Zapisz oponę</button>
 </div>
 </form>
@@ -277,8 +276,13 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 
 <div class="card" style="margin-top:16px">
 <div><h2 style="margin:0 0 4px">Lista opon</h2><div class="label">Wyszukuj, filtruj i edytuj zapisane opony.</div></div>
-<div class="toolbar"><input id="search" class="search" placeholder="Szukaj po numerze, marce, modelu lub rozmiarze"><select id="filterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select></div>
-<div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th>
+<div class="toolbar">
+  <input id="search" class="search" placeholder="Szukaj po numerze, marce, modelu lub rozmiarze">
+  <select id="filterBrand" class="btn"><option value="">Wszystkie marki</option></select>
+  <select id="filterSize" class="btn"><option value="">Wszystkie rozmiary</option></select>
+  <select id="filterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select>
+</div>
+
 <th>Lokalizacja</th><th>Uwagi (DOT / mm)</th><th>Akcje</th>
 </tr></thead><tbody id="tireRows"></tbody></table></div>
 </div>
