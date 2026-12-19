@@ -1593,6 +1593,9 @@ $('#quickTireForm').addEventListener('submit',async function(e){
         if($('#quickTireLocation')) $('#quickTireLocation').value = '';
         selectedSpeedIdx = '';
         selectedHomologations = [];
+        selectedCatalogModelKey = '';
+        if (document.getElementById('tireCatalogModelsBox')) document.getElementById('tireCatalogModelsBox').style.display = 'none';
+        if (document.getElementById('tireCatalogSizesBox')) document.getElementById('tireCatalogSizesBox').style.display = 'none';
         document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b => b.classList.remove('primary'));
         updateTirePreview();
         $('#quickBrand').focus();
@@ -1635,6 +1638,9 @@ $('#quickTireForm').addEventListener('submit',async function(e){
     trackSessionItem('tire', tire.serial);
     selectedSpeedIdx='';
     selectedHomologations=[];
+    selectedCatalogModelKey='';
+    if (document.getElementById('tireCatalogModelsBox')) document.getElementById('tireCatalogModelsBox').style.display = 'none';
+    if (document.getElementById('tireCatalogSizesBox')) document.getElementById('tireCatalogSizesBox').style.display = 'none';
     document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
     $('#quickBrand').value='';
     $('#quickSize').value=keptBaseSize;
