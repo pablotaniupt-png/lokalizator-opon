@@ -3877,11 +3877,6 @@ document.addEventListener('click', e => {
     selectedTireDia = wasActive ? '' : diaBtn.dataset.tireDia;
     if (!wasActive) diaBtn.classList.add('primary');
     selectedCatalogModelKey = '';
-
-    const sizeInp = document.getElementById('quickSize');
-    if (sizeInp && selectedTireDia && !sizeInp.value.trim()) {
-      sizeInp.placeholder = `Wybrano ${selectedTireDia}" — wpisz np. 22545 94 21 6,5 lub wybierz z listy`;
-    }
     if (typeof refreshTireShelfUI === 'function') refreshTireShelfUI();
     fetchTireCatalogSuggestions();
     return;
@@ -3959,8 +3954,8 @@ async function fetchTireCatalogSuggestions() {
   const rawSize = String(document.getElementById('quickSize')?.value || '').trim();
   const sizeMatch = rawSize.match(/^(\d{3})\s*[\/\-]?\s*(\d{2})\s*(?:[\/\-]|[rR]\s*)?(\d{2})/);
   const sizeQuery = sizeMatch ? `${sizeMatch[1]}/${sizeMatch[2]}R${sizeMatch[3]}` : '';
+  // Gdy wpisujesz markę z ręki, nie ograniczamy wyników do wcześniej klikniętej średnicy
   const activeDia = sizeMatch ? sizeMatch[3] : (brandFirstWord ? '' : selectedTireDia);
-
 
   if (!brandFirstWord && !sizeQuery && !activeDia) {
     box.style.display = 'none';
@@ -4044,16 +4039,19 @@ async function fetchTireCatalogSuggestions() {
   if (selectedCatalogModelKey) renderCatalogSizeChips();
 }
 
-document.addEventListener('input', e => {
-  if (e.target && e.target.id === 'quickBrand') {
-    selectedCatalogModelKey = '';
-    fetchTireCatalogSuggestions();
-  } else if (e.target && e.target.id === 'quickSize') {
-    fetchTireCatalogSuggestions();
-  }
+['input', 'keyup', 'change'].forEach(evtName => {
+  document.addEventListener(evtName, e => {
+    if (e.target && e.target.id === 'quickBrand') {
+      selectedCatalogModelKey = '';
+      fetchTireCatalogSuggestions();
+    } else if (e.target && e.target.id === 'quickSize') {
+      fetchTireCatalogSuggestions();
+    }
+  });
 });
 
 setTimeout(ensureTireCatalogLoaded, 800);
+
   document.getElementById('quickBrand')?.addEventListener('input', () => {
   selectedCatalogModelKey = '';
   fetchTireCatalogSuggestions();
