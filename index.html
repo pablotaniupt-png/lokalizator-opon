@@ -3836,6 +3836,26 @@ let selectedTireDia = '';
 let lastCatalogMatches = [];
 let selectedCatalogModelKey = '';
 
+function ensureCatalogContainers() {
+  const brandInp = document.getElementById('quickBrand');
+  if (!brandInp) return null;
+  let modelsBox = document.getElementById('tireCatalogModelsBox');
+  if (!modelsBox) {
+    modelsBox = document.createElement('div');
+    modelsBox.id = 'tireCatalogModelsBox';
+    modelsBox.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;margin-top:8px';
+    brandInp.insertAdjacentElement('afterend', modelsBox);
+  }
+  let sizesBox = document.getElementById('tireCatalogSizesBox');
+  if (!sizesBox) {
+    sizesBox = document.createElement('div');
+    sizesBox.id = 'tireCatalogSizesBox';
+    sizesBox.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;margin-top:8px';
+    modelsBox.insertAdjacentElement('afterend', sizesBox);
+  }
+  return { modelsBox, sizesBox };
+}
+
 async function ensureTireCatalogLoaded() {
   if (tireCatalogLoaded && tireCatalogCache.length) return;
   try {
@@ -3849,12 +3869,13 @@ async function ensureTireCatalogLoaded() {
   }
 }
 
-document.querySelectorAll('[data-tire-dia]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const wasActive = btn.classList.contains('primary');
+document.addEventListener('click', e => {
+  const diaBtn = e.target.closest('[data-tire-dia]');
+  if (diaBtn) {
+    const wasActive = diaBtn.classList.contains('primary');
     document.querySelectorAll('[data-tire-dia]').forEach(b => b.classList.remove('primary'));
-    selectedTireDia = wasActive ? '' : btn.dataset.tireDia;
-    if (!wasActive) btn.classList.add('primary');
+    selectedTireDia = wasActive ? '' : diaBtn.dataset.tireDia;
+    if (!wasActive) diaBtn.classList.add('primary');
     selectedCatalogModelKey = '';
 
     const sizeInp = document.getElementById('quickSize');
@@ -3863,21 +3884,23 @@ document.querySelectorAll('[data-tire-dia]').forEach(btn => {
     }
     if (typeof refreshTireShelfUI === 'function') refreshTireShelfUI();
     fetchTireCatalogSuggestions();
-  });
-});
+    return;
+  }
 
-document.querySelectorAll('[data-tire-brand]').forEach(btn => {
-  btn.addEventListener('click', () => {
+  const brandBtn = e.target.closest('[data-tire-brand]');
+  if (brandBtn) {
     const brandInp = document.getElementById('quickBrand');
-    if (brandInp) brandInp.value = btn.dataset.tireBrand;
+    if (brandInp) brandInp.value = brandBtn.dataset.tireBrand;
     selectedCatalogModelKey = '';
     fetchTireCatalogSuggestions();
-  });
+  }
 });
 
 function renderCatalogSizeChips() {
-  const sizesBox = document.getElementById('tireCatalogSizesBox');
-  if (!sizesBox) return;
+  const boxes = ensureCatalogContainers();
+  if (!boxes) return;
+  const { sizesBox } = boxes;
+
   if (!selectedCatalogModelKey || !lastCatalogMatches.length) {
     sizesBox.style.display = 'none';
     sizesBox.innerHTML = '';
@@ -3924,9 +3947,9 @@ function renderCatalogSizeChips() {
 }
 
 async function fetchTireCatalogSuggestions() {
-  const box = document.getElementById('tireCatalogModelsBox');
-  const sizesBox = document.getElementById('tireCatalogSizesBox');
-  if (!box) return;
+  const boxes = ensureCatalogContainers();
+  if (!boxes) return;
+  const { modelsBox: box, sizesBox } = boxes;
 
   const brandRaw = String(document.getElementById('quickBrand')?.value || '').trim();
   const parts = brandRaw.split(/\s+/).filter(Boolean);
@@ -3941,7 +3964,8 @@ async function fetchTireCatalogSuggestions() {
   if (!brandFirstWord && !sizeQuery && !activeDia) {
     box.style.display = 'none';
     box.innerHTML = '';
-    if (sizesBox) { sizesBox.style.display = 'none'; sizesBox.innerHTML = ''; }
+    sizesBox.style.display = 'none';
+    sizesBox.innerHTML = '';
     return;
   }
 
@@ -3969,7 +3993,8 @@ async function fetchTireCatalogSuggestions() {
   if (!lastCatalogMatches.length) {
     box.style.display = 'none';
     box.innerHTML = '';
-    if (sizesBox) { sizesBox.style.display = 'none'; sizesBox.innerHTML = ''; }
+    sizesBox.style.display = 'none';
+    sizesBox.innerHTML = '';
     return;
   }
 
@@ -4017,6 +4042,15 @@ async function fetchTireCatalogSuggestions() {
 
   if (selectedCatalogModelKey) renderCatalogSizeChips();
 }
+
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'quickBrand') {
+    selectedCatalogModelKey = '';
+    fetchTireCatalogSuggestions();
+  } else if (e.target && e.target.id === 'quickSize') {
+    fetchTireCatalogSuggestions();
+  }
+});
 
 setTimeout(ensureTireCatalogLoaded, 800);
   document.getElementById('quickBrand')?.addEventListener('input', () => {
