@@ -4017,7 +4017,7 @@ function renderCatalogSizeChips() {
   variants = [...variants].sort((a, b) => {
    const parseS = (sz) => {
   const m = String(sz || '').match(/(\d{3})\/(\d{2})\s*R(\d{2})/i);
-  return m ? [Number(m[3]), Number(m[1]), Number(m[2])] :;
+return m ? [Number(m[3]), Number(m[1]), Number(m[2])] : [];
 };
 
     const [dA, wA, pA] = parseS(a.size);
