@@ -2408,57 +2408,129 @@ function convertWordsToNumbersInSentence(text){
 
 function parseSpokenTireSentence(raw){
   let s = String(raw || '').toLowerCase().trim();
-  s = s.replace(/(\d+)\s+i\s+p[óo][łl]/g, '$1,5').replace(/(\d+)\s+(?:przecinek|kropka)\s+(\d+)/g, '$1,$2');
-  s = convertWordsToNumbersInSentence(s);
 
-  const loc = parseSpokenLocation(s);
+  // Słownik fonetyczny marek (jak polskie STT zapisuje nazwy marek ze słuchu)
+  const phoneticBrands = [
+    [/\b(miszelin[a-z]*|miszlen[a-z]*|michelen[a-z]*|michalin[a-z]*|miszeling[a-z]*|michelin[a-z]*)\b/gi, 'michelin'],
+    [/\b(pirel+i[a-z]*|pirel[a-z]*|pirreli[a-z]*)\b/gi, 'pirelli'],
+    [/\b(kontinental[a-z]*|continental[a-z]*|kontynental[a-z]*)\b/gi, 'continental'],
+    [/\b(bridgestone[a-z]*|bryd[żz]ston[a-z]*|brid[żz]ston[a-z]*|bridgeston[a-z]*)\b/gi, 'bridgestone'],
+    [/\b(goodyear[a-z]*|gudjer[a-z]*|gudir[a-z]*|good\s*year[a-z]*)\b/gi, 'goodyear'],
+    [/\b(dunlop[a-z]*|danlop[a-z]*|dunlopu)\b/gi, 'dunlop'],
+    [/\b(hankook[a-z]*|hankuk[a-z]*|hankok[a-z]*)\b/gi, 'hankook'],
+    [/\b(yokohama[a-z]*|jokohama[a-z]*)\b/gi, 'yokohama'],
+    [/\b(nokian[a-z]*|nokjan[a-z]*)\b/gi, 'nokian'],
+    [/\b(falken[a-z]*|falkon[a-z]*)\b/gi, 'falken'],
+    [/\b(vredestein[a-z]*|wredesztajn[a-z]*|fredesztajn[a-z]*|wredestein[a-z]*)\b/gi, 'vredestein'],
+    [/\b(uniroyal[a-z]*|unirojal[a-z]*)\b/gi, 'uniroyal'],
+    [/\b(nexen[a-z]*|neksen[a-z]*)\b/gi, 'nexen'],
+    [/\b(kleber[a-z]*)\b/gi, 'kleber'],
+    [/\b(fulda|fuldy|fuld[ęe])\b/gi, 'fulda'],
+    [/\b(barum[a-z]*)\b/gi, 'barum'],
+    [/\b(d[ęe]bic[a-z]*)\b/gi, 'dębica'],
+    [/\b(kumho|kumcho)\b/gi, 'kumho'],
+    [/\b(toyo|tojo)\b/gi, 'toyo']
+  ];
+  phoneticBrands.forEach(([re, canonical]) => { s = s.replace(re, canonical); });
 
-  const brands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Dębica','Debica'];
-    let foundBrand = '';
-  for(const b of brands){
-    const brandRegex = new RegExp(`\\b(${b.toLowerCase()})\\b(?:\\s+([a-z0-9ąćęłńóśźż\\-\\s]+?))?(?=\\s+(?:1[4-9]\\d|2\\d{2}|3[0-5]\\d|indeks|no[śs]no[śs][ćc]|pr[ęe]dko[śs][ćc]|rok|dot|bie[żz]nik|rega[łl]|lokalizacja|gwiazdk|rsc|mo|moe|mo1|\\d{3})|$)`, 'i');
-    const mBrand = s.match(brandRegex);
-    if(mBrand){
-      const rawModel = (mBrand[2] || '').trim();
-      const titleModel = rawModel ? rawModel.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
-      foundBrand = titleModel ? `${b} ${titleModel}` : b;
+  // Normalizacja ułamków i znaków
+  s = s.replace(/(\d+)\s+i\s+p[óo][łl]/g, '$1,5')
+       .replace(/(\d+)\s+(?:przecinek|kropka)\s+(\d+)/g, '$1,$2')
+       .replace(/\bna\b/g, ' ')
+       .replace(/\ber\b/g, 'r');
+
+  if (typeof convertWordsToNumbersInSentence === 'function') {
+    s = convertWordsToNumbersInSentence(s);
+  }
+  s = s.replace(/\b(\d)\s+(?=\d\b)/g, '$1');
+
+  const loc = typeof parseSpokenLocation === 'function' ? parseSpokenLocation(s) : '';
+
+  const baseBrands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Dębica','Imperial','Sava','Kormoran'];
+  const catalogBrands = Array.isArray(window.tireCatalogCache) ? [...new Set(window.tireCatalogCache.map(x => x.brand).filter(Boolean))] : [];
+  const allBrands = [...new Set([...baseBrands, ...catalogBrands])];
+
+  let foundBrand = '';
+  let matchedBrandCanonical = '';
+  for (const b of allBrands) {
+    const re = new RegExp(`\\b${b.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    if (re.test(s)) {
+      matchedBrandCanonical = b;
+      foundBrand = b;
       break;
     }
   }
 
+  if (matchedBrandCanonical && Array.isArray(window.tireCatalogCache) && window.tireCatalogCache.length) {
+    const brandModels = [...new Set(
+      window.tireCatalogCache
+        .filter(x => String(x.brand || '').toLowerCase() === matchedBrandCanonical.toLowerCase())
+        .map(x => String(x.model || '').trim())
+        .filter(Boolean)
+    )].sort((a, b) => b.length - a.length);
 
+    for (const mod of brandModels) {
+      const modClean = mod.toLowerCase().replace(/[*]/g, '');
+      if (modClean && s.includes(modClean)) {
+        foundBrand = `${matchedBrandCanonical} ${mod}`;
+        break;
+      }
+    }
+  }
+
+  // Rozmiar: "225/45 R17", "225 45 17" lub sklejone "2254517"
   let sizeCode = '';
-  const sizeMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[4-9]|2[0-3])\b/i);
-  if(sizeMatch){
-    sizeCode = `${sizeMatch.at(1)}${sizeMatch.at(2)}${sizeMatch.at(3)}`;
+  const sizeSepMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[3-9]|2[0-3])\b/i);
+  const sizeGluedMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)(25|30|35|40|45|50|55|60|65|70|75|80)(1[3-9]|2[0-3])\b/);
+  const chosenSize = sizeSepMatch || sizeGluedMatch;
+
+  let tailAfterSize = s;
+  if (chosenSize) {
+    sizeCode = `${chosenSize[1]}${chosenSize[2]}${chosenSize[3]}`;
+    tailAfterSize = s.slice(chosenSize.index + chosenSize[0].length);
   }
 
   let loadIdx = '';
-  const loadMatch = s.match(/(?:indeks|no[śs]no[śs][ćc])\s*(\d{2,3})\b/i) || (sizeMatch ? s.slice(sizeMatch.index + sizeMatch.at(0).length).match(/^\s*(\d{2,3})\b/) : null);
-  if(loadMatch) loadIdx = loadMatch.at(1);
-
   let speedIdx = '';
-    const speedMatch = s.match(/(?:indeks\s*\d{2,3}|pr[ęe]dko[śs][ćc]|\b\d{2,3})\s*([rstuhvwy])\b/i);
-  if(speedMatch) speedIdx = speedMatch.at(1).toUpperCase();
+  const liSpMatch = tailAfterSize.match(/(?:indeks|no[śs]no[śs][ćc])?\s*\b([6-9]\d|1[0-4]\d)\s*([rstuhvwy])\b/i)
+                 || tailAfterSize.match(/(?:indeks|no[śs]no[śs][ćc])\s*([6-9]\d|1[0-4]\d)\b/i)
+                 || tailAfterSize.match(/^\s*([6-9]\d|1[0-4]\d)\b/);
+  if (liSpMatch) {
+    loadIdx = liSpMatch[1];
+    if (liSpMatch[2]) speedIdx = liSpMatch[2].toUpperCase();
+  }
+  if (!speedIdx) {
+    const spOnly = tailAfterSize.match(/(?:pr[ęe]dko[śs][ćc]|indeks)\s*([rstuhvwy])\b/i) || tailAfterSize.match(/\b([rstuhvwy])\b/i);
+    if (spOnly) speedIdx = spOnly[1].toUpperCase();
+  }
 
   const homs = [];
-  if(/gwiazdk|\*/i.test(s)) homs.push('*');
-  if(/\b(rsc|run\s*flat)\b/i.test(s)) homs.push('RSC');
-  if(/\bmoe\b/i.test(s)) homs.push('MOE');
-  else if(/\bmo1\b/i.test(s)) homs.push('MO1');
-  else if(/\bmo\b/i.test(s)) homs.push('MO');
+  if (/gwiazdk|\*/i.test(s)) homs.push('*');
+  if (/\b(rsc|run\s*flat|ranflat)\b/i.test(s)) homs.push('RSC');
+  if (/\bmoe\b/i.test(s)) homs.push('MOE');
+  else if (/\bmo1\b/i.test(s)) homs.push('MO1');
+  else if (/\bmo\b/i.test(s)) homs.push('MO');
 
   let dotYear = '';
-  const dotMatch = s.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i);
-  if(dotMatch) dotYear = dotMatch.at(1);
+  const dotMatch = tailAfterSize.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i) || tailAfterSize.match(/\b20([1-3]\d)\b/);
+  if (dotMatch) dotYear = dotMatch[1];
 
   let tread = '';
-  const treadMatch = s.match(/(?:bie[żz]nik|wysoko[śs][ćc])\s*(\d+(?:[.,]\d)?)\b/i);
-  if(treadMatch) tread = treadMatch.at(1).replace('.', ',');
+  const treadMatch = tailAfterSize.match(/(?:bie[żz]nik|wysoko[śs][ćc])?\s*(\d{1,2}[.,]\d)\s*(?:mm)?\b/i)
+                  || tailAfterSize.match(/(?:bie[żz]nik|wysoko[śs][ćc])\s*(\d)(\d)\b/i);
+  if (treadMatch) {
+    if (treadMatch[2]) {
+      tread = `${treadMatch[1]},${treadMatch[2]}`;
+    } else {
+      const val = parseFloat(treadMatch[1].replace(',', '.'));
+      if (!isNaN(val) && val > 1 && val < 15) tread = treadMatch[1].replace('.', ',');
+    }
+  }
 
   const compactSpec = [sizeCode, loadIdx, dotYear, tread].filter(Boolean).join(' ');
   return { foundBrand, compactSpec, speedIdx, homs, loc };
 }
+
 
 let tireVoiceRec = null;
 
