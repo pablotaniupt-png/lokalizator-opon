@@ -3904,43 +3904,7 @@ function startVoiceWaitingRoom() {
     try { rec.start(); } catch (e) {}
   };
 
-    spawnChunk();
-}
-
-$('#voiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
-
-
-  rec.onend = async () => {
-    clearTimeout(silenceTimer);
-    const wasManualStop = Boolean(rec.manualStop);
-    activeSpeechRec = null;
-
-    if (btn) { btn.textContent = '🎙️ Dyktuj oponę na poczekalnię'; btn.style.background = ''; btn.style.color = ''; }
-    if (dashBtn) { dashBtn.textContent = '🎙️ Dyktuj na poczekalnię'; dashBtn.style.background = ''; dashBtn.style.color = ''; }
-
-    const textToSave = finalTranscript.trim();
-    if (textToSave) {
-      const parsed = buildFullWaitingTireFromSpeech(textToSave);
-      try {
-        await saveTireToWaitingRoom(parsed);
-      } catch (err) {
-        showAppToast('Błąd zapisu na poczekalnię: ' + err.message, 'error');
-      }
-    }
-
-    setTimeout(() => {
-      if (!activeSpeechRec) {
-        if (liveBox) liveBox.style.display = 'none';
-        if (dashLiveBox) dashLiveBox.style.display = 'none';
-      }
-    }, 3000);
-
-    if (voiceContinuousMode && textToSave && !wasManualStop) {
-      setTimeout(() => startVoiceWaitingRoom(), 800);
-    }
-  };
-
-  rec.start();
+     spawnChunk();
 }
 
 $('#voiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
@@ -3952,6 +3916,7 @@ $('#dashGoWaitingBtn')?.addEventListener('click', () => {
 
 
 function renderWaitingRoom() {
+
   const listEl = $('#waitingRoomList');
   const countEl = $('#waitingRoomCount');
   if (!listEl || !countEl) return;
