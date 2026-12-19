@@ -1642,14 +1642,16 @@ $('#quickTireForm').addEventListener('submit',async function(e){
     if (document.getElementById('tireCatalogModelsBox')) document.getElementById('tireCatalogModelsBox').style.display = 'none';
     if (document.getElementById('tireCatalogSizesBox')) document.getElementById('tireCatalogSizesBox').style.display = 'none';
     document.querySelectorAll('[data-speed-idx],[data-homologation]').forEach(b=>b.classList.remove('primary'));
-    $('#quickBrand').value='';
-    $('#quickSize').value=keptBaseSize;
+        $('#quickBrand').value='';
+    $('#quickSize').value='';
     $('#quickNotes').value='';
     if($('#quickTireLocation')) $('#quickTireLocation').value='';
     updateTirePreview();
+    if(typeof refreshTireShelfUI==='function') refreshTireShelfUI();
+    if(typeof fetchTireCatalogSuggestions==='function') fetchTireCatalogSuggestions();
     $('#quickBrand').focus();
     await syncFromCloud({allowMigration:false});
-    showAppToast(`Zapisano na półce ${assignedLocation} (zostawiono rozmiar)`);
+    showAppToast(`Zapisano na półce ${assignedLocation}`);
   }
   catch(e){showAppToast('Nie udało się zapisać opony: '+e.message,'error');setSyncStatus('Nie udało się zapisać zmian.');}
 });
