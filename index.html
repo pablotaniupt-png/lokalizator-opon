@@ -4174,6 +4174,23 @@ async function fetchTireCatalogSuggestions() {
 });
 
 setTimeout(ensureTireCatalogLoaded, 800);
+  let rimLookupTimer = null;
+document.getElementById('quickRimProduct')?.addEventListener('input', function () {
+  clearTimeout(rimLookupTimer);
+  const val = this.value.trim();
+  if (val.length >= 5 && typeof lookupRimFields === 'function') {
+    rimLookupTimer = setTimeout(() => lookupRimFields(val, 'quickRim'), 250);
+  }
+});
+
+document.getElementById('quickRimStyling')?.addEventListener('input', function () {
+  clearTimeout(rimLookupTimer);
+  const val = this.value.trim();
+  if (val && typeof lookupRimByStyling === 'function') {
+    rimLookupTimer = setTimeout(() => lookupRimByStyling(val, 'quickRim'), 250);
+  }
+});
+
 
   document.getElementById('quickBrand')?.addEventListener('input', () => {
   selectedCatalogModelKey = '';
