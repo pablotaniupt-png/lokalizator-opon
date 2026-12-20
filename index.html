@@ -99,9 +99,9 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <header style="padding:4px 0 0 0;margin:0 0 12px 0;display:flex;flex-direction:column;align-items:center;gap:10px">
   <h1 style="margin:0;font-size:24px;font-weight:800;color:#0f5145;text-align:center;letter-spacing:-0.01em">Lokalizator opon</h1>
   <nav class="nav" style="width:100%;display:flex;gap:8px">
-    <button class="active" data-view="dashboard" style="flex:1;padding:10px 12px;font-size:15px;font-weight:700">Pulpit</button>
-    <button data-view="tires" style="flex:1;padding:10px 12px;font-size:15px;font-weight:700">Opony</button>
-    <button data-view="rims" style="flex:1;padding:10px 12px;font-size:15px;font-weight:700">Felgi</button>
+    <button class="active" data-view="dashboard" style="flex:1;padding:10px 14px;font-size:20px;font-weight:700">Pulpit</button>
+    <button data-view="tires" style="flex:1;padding:10px 14px;font-size:20px;font-weight:700">Opony</button>
+    <button data-view="rims" style="flex:1;padding:10px 14px;font-size:20px;font-weight:700">Felgi</button>
   </nav>
 </header>
 
@@ -110,15 +110,15 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <section id="dashboard" class="view active">
   <!-- 1. POCZEKALNIA OPON -->
   <div class="card" style="margin:0 0 12px 0;padding:12px 14px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-      <div style="font-size:18px;color:#065f46;font-weight:800">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+      <div style="font-size:16px;color:#065f46;font-weight:800">
         🎙️ Poczekalnia opon: <b id="dashWaitingCount">0</b> szt.
       </div>
       <div style="display:flex;gap:8px">
-        <button type="button" id="dashVoiceWaitingBtn" class="btn primary" style="padding:8px 12px;font-size:14px;font-weight:700;background:#0f766e;border-color:#0f766e">
+        <button type="button" id="dashVoiceWaitingBtn" class="btn primary" style="padding:8px 12px;font-size:18px;font-weight:700;background:#0f766e;border-color:#0f766e">
           🎙️ Dyktuj oponę
         </button>
-        <button type="button" id="dashGoWaitingBtn" class="btn" style="padding:8px 12px;font-size:14px;font-weight:700">
+        <button type="button" id="dashGoWaitingBtn" class="btn" style="padding:8px 12px;font-size:18px;font-weight:700">
           ⏳ Otwórz
         </button>
       </div>
