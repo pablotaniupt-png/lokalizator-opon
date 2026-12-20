@@ -4373,6 +4373,114 @@ document.getElementById('quickRimStyling')?.addEventListener('input', function (
   const val = this.value.trim();
   rimStylingDebounce = setTimeout(() => lookupRimByStyling(val, 'quickRim'), 250);
 });
+window.parseSpokenTireSentence = function(raw) {
+  let s = String(raw || '').toLowerCase().trim();
+
+  // Słownik fonetyczny marek (wszystkie polskie warianty ze słuchu)
+  const phoneticMap = [
+    [/\b(miszelin[a-z]*|miszlen[a-z]*|michelen[a-z]*|michalin[a-z]*|miszeling[a-z]*|michelin[a-z]*)\b/gi, 'michelin'],
+    [/\b(pirel+i[a-z]*|pirel[a-z]*|pirreli[a-z]*|pyreli[a-z]*|pireli)\b/gi, 'pirelli'],
+    [/\b(kontinental[a-z]*|continental[a-z]*|kontynental[a-z]*)\b/gi, 'continental'],
+    [/\b(bridgestone[a-z]*|bryd[żz]ston[a-z]*|brid[żz]ston[a-z]*|bridgeston[a-z]*)\b/gi, 'bridgestone'],
+    [/\b(goodyear[a-z]*|gudjer[a-z]*|gudir[a-z]*|good\s*year[a-z]*)\b/gi, 'goodyear'],
+    [/\b(dunlop[a-z]*|danlop[a-z]*|dunlopu)\b/gi, 'dunlop'],
+    [/\b(hankook[a-z]*|hankuk[a-z]*|hankok[a-z]*)\b/gi, 'hankook'],
+    [/\b(yokohama[a-z]*|jokohama[a-z]*)\b/gi, 'yokohama'],
+    [/\b(nokian[a-z]*|nokjan[a-z]*)\b/gi, 'nokian'],
+    [/\b(falken[a-z]*|falkon[a-z]*)\b/gi, 'falken'],
+    [/\b(vredestein[a-z]*|wredesztajn[a-z]*|fredesztajn[a-z]*|wredestein[a-z]*)\b/gi, 'vredestein'],
+    [/\b(uniroyal[a-z]*|unirojal[a-z]*)\b/gi, 'uniroyal'],
+    [/\b(nexen[a-z]*|neksen[a-z]*)\b/gi, 'nexen'],
+    [/\b(kleber[a-z]*)\b/gi, 'kleber'],
+    [/\b(fulda|fuldy|fuld[ęe])\b/gi, 'fulda'],
+    [/\b(barum[a-z]*)\b/gi, 'barum'],
+    [/\b(d[ęe]bic[a-z]*)\b/gi, 'dębica']
+  ];
+  phoneticMap.forEach(([re, canonical]) => { s = s.replace(re, canonical); });
+
+  s = s.replace(/(\d+)\s+i\s+p[óo][łl]/g, '$1,5')
+       .replace(/(\d+)\s+(?:przecinek|kropka)\s+(\d+)/g, '$1,$2')
+       .replace(/\bna\b/g, ' ')
+       .replace(/\ber\b/g, 'r');
+
+  if (typeof convertWordsToNumbersInSentence === 'function') {
+    s = convertWordsToNumbersInSentence(s);
+  }
+  s = s.replace(/\b(\d)\s+(?=\d\b)/g, '$1');
+
+  const brands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Dębica','Imperial','Sava','Kormoran'];
+  let foundBrand = '';
+  for (const b of brands) {
+    if (new RegExp(`\\b${b.toLowerCase()}\\b`, 'i').test(s)) {
+      foundBrand = b;
+      break;
+    }
+  }
+
+  // Dopasowanie modelu z załadowanego katalogu (jeśli jest w pamięci)
+  if (foundBrand && typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache)) {
+    const models = [...new Set(
+      tireCatalogCache
+        .filter(x => x && String(x.brand || '').toLowerCase() === foundBrand.toLowerCase())
+        .map(x => String(x.model || '').trim())
+        .filter(Boolean)
+    )].sort((a, b) => b.length - a.length);
+    for (const mod of models) {
+      if (s.includes(mod.toLowerCase().replace(/[*]/g, ''))) {
+        foundBrand = `${foundBrand} ${mod}`;
+        break;
+      }
+    }
+  }
+
+  let sizeCode = '';
+  const mSep = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[3-9]|2[0-3])\b/i);
+  const mGlued = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)(25|30|35|40|45|50|55|60|65|70|75|80)(1[3-9]|2[0-3])\b/);
+  const chosen = mSep || mGlued;
+  let tail = s;
+  if (chosen) {
+    sizeCode = `${chosen[1]}${chosen[2]}${chosen[3]}`;
+    tail = s.slice(chosen.index + chosen[0].length);
+  }
+
+  let loadIdx = '', speedIdx = '';
+  const mIdx = tail.match(/(?:indeks|no[śs]no[śs][ćc])?\s*\b([6-9]\d|1[0-4]\d)\s*([rstuhvwy])\b/i)
+            || tail.match(/\b([6-9]\d|1[0-4]\d)\b/);
+  if (mIdx) {
+    loadIdx = mIdx[1];
+    if (mIdx[2]) speedIdx = mIdx[2].toUpperCase();
+  }
+  if (!speedIdx) {
+    const mSp = tail.match(/\b([rstuhvwy])\b/i);
+    if (mSp) speedIdx = mSp[1].toUpperCase();
+  }
+
+  const homs = [];
+  if (/gwiazdk|\*/i.test(s)) homs.push('*');
+  if (/\b(rsc|run\s*flat|ranflat)\b/i.test(s)) homs.push('RSC');
+  if (/\bmoe\b/i.test(s)) homs.push('MOE');
+  else if (/\bmo1\b/i.test(s)) homs.push('MO1');
+  else if (/\bmo\b/i.test(s)) homs.push('MO');
+
+  let dotYear = '';
+  const mDot = tail.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i) || tail.match(/\b20([1-3]\d)\b/);
+  if (mDot) dotYear = mDot[1];
+
+  let tread = '';
+  const mTr = tail.match(/(?:bie[żz]nik|wysoko[śs][ćc])?\s*(\d{1,2}[.,]\d)\s*(?:mm)?\b/i)
+           || tail.match(/(?:bie[żz]nik|wysoko[śs][ćc])\s*(\d)(\d)\b/i);
+  if (mTr) {
+    tread = mTr[2] ? `${mTr[1]},${mTr[2]}` : mTr[1].replace('.', ',');
+  }
+
+  return {
+    foundBrand,
+    compactSpec: [sizeCode, loadIdx, dotYear, tread].filter(Boolean).join(' '),
+    speedIdx,
+    homs,
+    loc: ''
+  };
+};
 
 </script>
 <datalist id="locationSuggestions"></datalist>
