@@ -3680,17 +3680,23 @@ async function saveTireToWaitingRoom(parsed) {
 }
 
 function startVoiceWaitingRoom() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) {
-    showAppToast('Twoja przeglądarka nie obsługuje rozpoznawania mowy (użyj Chrome / Edge).', 'error');
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showAppToast('Przeglądarka nie obsługuje mikrofonu.', 'error');
     return;
   }
 
-  // Jeśli nagrywanie już trwa — kliknięcie czerwonego przycisku natychmiast kończy i zapisuje!
-  if (window._waitingVoiceSession && window._waitingVoiceSession.active) {
-    window._waitingVoiceSession.finishNow();
+  // Ponowne kliknięcie zatrzymuje nagrywanie i zapisuje wynik
+  if (activeSpeechRec) {
+    activeSpeechRec.stop();
     return;
   }
+
+  const rec = new SpeechRec();
+  activeSpeechRec = rec;
+  rec.lang = 'pl-PL';
+  rec.continuous = true;
+  rec.interimResults = false;
 
   const btn = $('#voiceWaitingBtn');
   const dashBtn = $('#dashVoiceWaitingBtn');
@@ -3701,126 +3707,73 @@ function startVoiceWaitingRoom() {
   const liveParsed = $('#voiceLiveParsed');
   const dashLiveParsed = $('#dashVoiceLiveParsed');
 
-  if (btn) { btn.textContent = '🛑 Zakończ i zapisz oponę'; btn.style.background = '#b42318'; btn.style.color = '#fff'; }
-  if (dashBtn) { dashBtn.textContent = '🛑 Zakończ i zapisz oponę'; dashBtn.style.background = '#b42318'; dashBtn.style.color = '#fff'; }
+  if (btn) { btn.textContent = '⏹ Stop i zapisz (mówisz...)'; btn.style.background = '#b42318'; btn.style.color = '#fff'; }
+  if (dashBtn) { dashBtn.textContent = '⏹ Stop i zapisz (mówisz...)'; dashBtn.style.background = '#b42318'; dashBtn.style.color = '#fff'; }
   if (liveBox) liveBox.style.display = 'block';
   if (dashLiveBox) dashLiveBox.style.display = 'block';
 
-  const hintText = 'Mów teraz (np. "Michelin 225 45 17 94V dot 22 bieżnik 6,5"), a potem kliknij czerwony przycisk...';
-  if (liveTranscript) liveTranscript.textContent = hintText;
-  if (dashLiveTranscript) dashLiveTranscript.textContent = hintText;
+  const startHint = 'Słucham... Powiedz markę, rozmiar, indeks, DOT i bieżnik, a potem kliknij Stop.';
+  if (liveTranscript) liveTranscript.textContent = startHint;
+  if (dashLiveTranscript) dashLiveTranscript.textContent = startHint;
   if (liveParsed) liveParsed.textContent = '';
   if (dashLiveParsed) dashLiveParsed.textContent = '';
 
-  const session = {
-    active: true,
-    accumulated: '',
-    currentInterim: '',
-    rec: null,
-    silenceTimer: null,
-    finishNow: async function () {
-      if (!this.active) return;
-      this.active = false;
-      clearTimeout(this.silenceTimer);
-      window._waitingVoiceSession = null;
-      activeSpeechRec = null;
+  let fullTranscript = '';
 
-      try { if (this.rec) this.rec.abort(); } catch (e) {}
-
-      if (btn) { btn.textContent = '🎙️ Dyktuj oponę na poczekalnię'; btn.style.background = ''; btn.style.color = ''; }
-      if (dashBtn) { dashBtn.textContent = '🎙️ Dyktuj na poczekalnię'; dashBtn.style.background = ''; dashBtn.style.color = ''; }
-
-      const fullText = `${this.accumulated} ${this.currentInterim}`.trim();
-      if (fullText) {
-        const parsed = buildFullWaitingTireFromSpeech(fullText);
-        try {
-          await saveTireToWaitingRoom(parsed);
-        } catch (err) {
-          showAppToast('Błąd zapisu na poczekalnię: ' + err.message, 'error');
-        }
-      } else {
-        showAppToast('Nie usłyszano żadnych słów — spróbuj mówić głośniej.', 'info');
+  rec.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        fullTranscript += ' ' + e.results[i][0].transcript;
       }
+    }
+    const cleaned = fullTranscript.trim();
+    if (!cleaned) return;
 
-      setTimeout(() => {
-        if (!window._waitingVoiceSession) {
-          if (liveBox) liveBox.style.display = 'none';
-          if (dashLiveBox) dashLiveBox.style.display = 'none';
-        }
-      }, 3000);
+    const preview = buildFullWaitingTireFromSpeech(cleaned);
+    const heardLine = `Usłyszano: "${cleaned}"`;
+    const parsedLine = `Rozpoznano: ${preview.brand || '—'} | ${preview.size || '—'} | ${preview.autoNote || '—'}`;
+    if (liveTranscript) liveTranscript.textContent = heardLine;
+    if (dashLiveTranscript) dashLiveTranscript.textContent = heardLine;
+    if (liveParsed) liveParsed.textContent = parsedLine;
+    if (dashLiveParsed) dashLiveParsed.textContent = parsedLine;
+  };
 
-      if (voiceContinuousMode && fullText) {
-        setTimeout(() => startVoiceWaitingRoom(), 900);
-      }
+  rec.onerror = (event) => {
+    if (event.error !== 'aborted' && event.error !== 'no-speech') {
+      showAppToast(`Błąd mikrofonu (${event.error})`, 'error');
     }
   };
 
-  window._waitingVoiceSession = session;
+  rec.onend = async () => {
+    activeSpeechRec = null;
+    if (btn) { btn.textContent = '🎙️ Dyktuj oponę na poczekalnię'; btn.style.background = ''; btn.style.color = ''; }
+    if (dashBtn) { dashBtn.textContent = '🎙️ Dyktuj na poczekalnię'; dashBtn.style.background = ''; dashBtn.style.color = ''; }
 
-  const armAutoFinish = () => {
-    clearTimeout(session.silenceTimer);
-    if (`${session.accumulated} ${session.currentInterim}`.trim()) {
-      session.silenceTimer = setTimeout(() => session.finishNow(), 4000);
+    const cleaned = fullTranscript.trim();
+    if (cleaned) {
+      const parsed = buildFullWaitingTireFromSpeech(cleaned);
+      try {
+        await saveTireToWaitingRoom(parsed);
+      } catch (err) {
+        showAppToast('Błąd zapisu na poczekalnię: ' + err.message, 'error');
+      }
+    }
+
+    setTimeout(() => {
+      if (!activeSpeechRec) {
+        if (liveBox) liveBox.style.display = 'none';
+        if (dashLiveBox) dashLiveBox.style.display = 'none';
+      }
+    }, 3000);
+
+    if (voiceContinuousMode && cleaned) {
+      setTimeout(() => startVoiceWaitingRoom(), 700);
     }
   };
 
-  const spawnChunk = () => {
-    if (!session.active) return;
-    const rec = new SpeechRecognition();
-    session.rec = rec;
-    activeSpeechRec = rec;
-    rec.lang = 'pl-PL';
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-
-    rec.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const tr = event.results[i].transcript;
-        if (event.results[i].isFinal) {
-          session.accumulated = `${session.accumulated} ${tr}`.trim();
-        } else {
-          interim += tr;
-        }
-      }
-      session.currentInterim = interim.trim();
-      const liveText = `${session.accumulated} ${session.currentInterim}`.trim();
-      if (liveText) {
-        const preview = buildFullWaitingTireFromSpeech(liveText);
-        const heardLine = `Usłyszano: "${liveText}"`;
-        const parsedLine = `Rozpoznano: ${preview.brand || '—'} | ${preview.size || '—'} | ${preview.autoNote || '—'}`;
-        if (liveTranscript) liveTranscript.textContent = heardLine;
-        if (dashLiveTranscript) dashLiveTranscript.textContent = heardLine;
-        if (liveParsed) liveParsed.textContent = parsedLine;
-        if (dashLiveParsed) dashLiveParsed.textContent = parsedLine;
-        armAutoFinish();
-      }
-    };
-
-    rec.onend = () => {
-      if (session.currentInterim) {
-        session.accumulated = `${session.accumulated} ${session.currentInterim}`.trim();
-        session.currentInterim = '';
-      }
-      if (session.active) {
-        setTimeout(() => spawnChunk(), 120);
-      }
-    };
-
-    rec.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'audio-capture') {
-        session.active = false;
-        window._waitingVoiceSession = null;
-        showAppToast('Brak dostępu do mikrofonu: ' + e.error, 'error');
-      }
-    };
-
-    try { rec.start(); } catch (e) {}
-  };
-
-     spawnChunk();
+  rec.start();
 }
+
 
 $('#voiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
 $('#dashVoiceWaitingBtn')?.addEventListener('click', startVoiceWaitingRoom);
