@@ -3578,34 +3578,69 @@ $('#voiceWaitingContinuousBtn')?.addEventListener('click', function () {
 });
 
 function buildFullWaitingTireFromSpeech(rawText) {
-  try {
-    const spoken = typeof parseSpokenTireSentence === 'function'
-      ? parseSpokenTireSentence(rawText)
-      : { foundBrand: '', compactSpec: '', speedIdx: '', homs: [] };
+  const spoken = (typeof window.parseSpokenTireSentence === 'function')
+    ? window.parseSpokenTireSentence(rawText)
+    : { foundBrand: '', compactSpec: '', speedIdx: '', homs: [] };
 
-    let fullSize = '';
-    let autoNote = '';
+  const brand = String(spoken.foundBrand || '').trim();
+  const compact = String(spoken.compactSpec || '').trim();
 
-    if (spoken && spoken.compactSpec && typeof parseQuickTireSpec === 'function') {
-      const q = parseQuickTireSpec(spoken.compactSpec) || {};
-      const sizeMatch = String(q.size || '').match(/^(\d{3}\/\d{2}\s*R\d{2})/i);
-      const baseSize = sizeMatch ? sizeMatch[1] : '';
-      const idxPart = (q.loadIndex || spoken.speedIdx) ? `${q.loadIndex || ''}${spoken.speedIdx || ''}` : '';
-      const homPart = Array.isArray(spoken.homs) && spoken.homs.length ? spoken.homs.join(' ') : '';
-      fullSize = [baseSize, idxPart, homPart].filter(Boolean).join(' ');
-      autoNote = q.autoNote || '';
+  // Rozbijamy compactSpec (np. "2254517 94 22 6,5") bezpośrednio bez zewnętrznych funkcji
+  let baseSize = '';
+  let rest = compact.replace(/^(\d{3})(\d{2})(\d{2})\b/, (_, w, p, r) => {
+    baseSize = `${w}/${p} R${r}`;
+    return ' ';
+  }).trim();
+
+  let loadIdx = '';
+  let dotStr = '';
+  let treadStr = '';
+
+  // Bieżnik (np. "6,5")
+  rest = rest.replace(/(?:^|\s)(\d{1,2}[.,]\d)(?=\s|$)/, (_, val) => {
+    const num = parseFloat(val.replace(',', '.'));
+    if (!isNaN(num) && num > 0 && num < 25) {
+      const mid = num.toFixed(1).replace('.', ',');
+      const min = Math.max(0, num - 0.5).toFixed(1).replace('.', ',');
+      const max = (num + 0.5).toFixed(1).replace('.', ',');
+      treadStr = `Bieżnik: ${mid} mm (${min}–${max} mm)`;
+      return ' ';
     }
+    return ' ' + val + ' ';
+  });
 
-    return {
-      brand: String((spoken && spoken.foundBrand) || '').trim(),
-      size: fullSize.trim(),
-      autoNote: autoNote.trim()
-    };
-  } catch (err) {
-    console.warn('buildFullWaitingTireFromSpeech:', err);
-    return { brand: '', size: '', autoNote: '' };
-  }
+  // Nośność (60-150)
+  rest = rest.replace(/(?:^|\s)(\d{2,3})(?=\s|$)/, (_, li) => {
+    const n = Number(li);
+    if (n >= 60 && n <= 150) {
+      loadIdx = li;
+      return ' ';
+    }
+    return ' ' + li + ' ';
+  });
+
+  // Rok DOT (10-35)
+  rest = rest.replace(/(?:^|\s)(?:20)?(\d{2})(?=\s|$)/, (_, yr) => {
+    const y = Number(yr);
+    if (y >= 10 && y <= 35) {
+      dotStr = `DOT: 20${yr}`;
+      return ' ';
+    }
+    return ' ' + yr + ' ';
+  });
+
+  const idxPart = (loadIdx || spoken.speedIdx) ? `${loadIdx}${spoken.speedIdx || ''}` : '';
+  const homPart = Array.isArray(spoken.homs) && spoken.homs.length ? spoken.homs.join(' ') : '';
+  const fullSize = [baseSize, idxPart, homPart].filter(Boolean).join(' ');
+  const autoNote = [dotStr, treadStr].filter(Boolean).join(' • ');
+
+  return {
+    brand: brand,
+    size: fullSize,
+    autoNote: autoNote
+  };
 }
+
 
 
 async function saveTireToWaitingRoom(parsed) {
