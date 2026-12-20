@@ -4488,7 +4488,15 @@ function renderTireRackMap() {
   const prevEl = document.getElementById('tireMapShelfPreview');
   if (!tabsEl || !gridEl || typeof TIRE_WAREHOUSE_ZONES === 'undefined') return;
 
-  // Zliczamy opony na magazynie przypisane do konkretnych półek
+  const normalizeZone = (z) => {
+    const countReg = Number(z.countReg) || ((Number(z.endReg) - Number(z.startReg) + 1) || 10);
+    const prefix = z.prefix || String(z.name || '').replace('–', '-');
+    const maxPerShelf = Number(z.maxPerShelf) || 9;
+    return { ...z, countReg, prefix, maxPerShelf };
+  };
+
+  const zones = TIRE_WAREHOUSE_ZONES.map(normalizeZone);
+
   const shelfItems = new Map();
   (tires || []).forEach(t => {
     if (t.status && t.status !== 'Na magazynie') return;
@@ -4498,15 +4506,14 @@ function renderTireRackMap() {
     shelfItems.get(loc).push(t);
   });
 
-  // Zakładki stref (14-15", 16", 17", 18", 19", 20", 21", 22-23") z licznikiem zajętości
-  tabsEl.innerHTML = TIRE_WAREHOUSE_ZONES.map((z, idx) => {
+  tabsEl.innerHTML = zones.map((z, idx) => {
     const cap = z.countReg * 3 * z.maxPerShelf;
     let used = 0;
     for (let r = 1; r <= z.countReg; r++) {
       for (let lvl = 1; lvl <= 3; lvl++) {
         const keyNew = `${z.prefix} ${r}/${lvl}`;
-        const keyOld = `${r}/${lvl}`;
-        const list = shelfItems.get(keyNew) || (idx === 0 ? shelfItems.get(keyOld) : null) || [];
+        const keyOld = z.startReg ? `${Number(z.startReg) + r - 1}/${lvl}` : `${r}/${lvl}`;
+        const list = shelfItems.get(keyNew) || shelfItems.get(keyOld) || [];
         used += list.length;
       }
     }
@@ -4522,7 +4529,7 @@ function renderTireRackMap() {
     });
   });
 
-  const zone = TIRE_WAREHOUSE_ZONES[activeMapZoneIdx] || TIRE_WAREHOUSE_ZONES[0];
+  const zone = zones[activeMapZoneIdx] || zones[0];
   let zoneUsed = 0;
   const zoneCap = zone.countReg * 3 * zone.maxPerShelf;
   let cardsHtml = '';
@@ -4531,12 +4538,13 @@ function renderTireRackMap() {
     let levelsHtml = '';
     for (let lvl = 1; lvl <= 3; lvl++) {
       const fullShelf = `${zone.prefix} ${r}/${lvl}`;
+      const oldShelf = zone.startReg ? `${Number(zone.startReg) + r - 1}/${lvl}` : `${r}/${lvl}`;
       const shortShelf = `${r}/${lvl}`;
-      const itemsOnShelf = shelfItems.get(fullShelf) || [];
+      const itemsOnShelf = shelfItems.get(fullShelf) || (shelfItems.has(oldShelf) ? shelfItems.get(oldShelf) : []);
+      const activeShelfKey = shelfItems.has(oldShelf) && !shelfItems.has(fullShelf) ? oldShelf : fullShelf;
       const count = itemsOnShelf.length;
       zoneUsed += count;
 
-      // Kolor zależny od obłożenia półki (wolna -> częściowo zajęta -> pełna)
       let bg = '#ecfdf5', border = '#6ee7b7', textCol = '#065f46';
       if (count >= zone.maxPerShelf) {
         bg = '#fef2f2'; border = '#fca5a5'; textCol = '#991b1b';
@@ -4544,11 +4552,10 @@ function renderTireRackMap() {
         bg = '#fffbeb'; border = '#fcd34d'; textCol = '#92400e';
       }
 
-      const isSelected = selectedMapShelf === fullShelf;
+      const isSelected = selectedMapShelf === activeShelfKey;
       const outline = isSelected ? 'outline:2px solid #0f172a;' : '';
-      const firstSize = count ? String(itemsOnShelf[0].size || '').split(/\s+/)[0] : 'Wolna';
 
-      levelsHtml += `<button type="button" data-map-shelf="${esc(fullShelf)}" title="${esc(fullShelf)}: ${count}/${zone.maxPerShelf} szt." style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:4px 7px;margin-top:4px;border-radius:6px;border:1px solid ${border};background:${bg};color:${textCol};font-size:12px;font-weight:700;cursor:pointer;${outline}">
+      levelsHtml += `<button type="button" data-map-shelf="${esc(activeShelfKey)}" title="${esc(activeShelfKey)}: ${count}/${zone.maxPerShelf} szt." style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:4px 7px;margin-top:4px;border-radius:6px;border:1px solid ${border};background:${bg};color:${textCol};font-size:12px;font-weight:700;cursor:pointer;${outline}">
         <span>${shortShelf}</span>
         <span style="font-size:11px;font-weight:600">${count}/${zone.maxPerShelf}</span>
       </button>`;
@@ -4573,7 +4580,6 @@ function renderTireRackMap() {
     });
   });
 
-  // Podgląd opon na klikniętej półce + przycisk podstawienia tej półki do formularza
   if (prevEl) {
     if (!selectedMapShelf) {
       prevEl.style.display = 'none';
@@ -4618,6 +4624,7 @@ function renderTireRackMap() {
     }
   }
 }
+
 
 // Automatycznie odświeżamy mapę za każdym razem, gdy odświeża się tabela opon
 const _origRenderTires = typeof render === 'function' ? render : null;
