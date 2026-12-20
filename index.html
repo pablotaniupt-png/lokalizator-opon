@@ -847,15 +847,16 @@ function render(){
     return true;
   });
 
-  if ($('#tireRows')) {
+    if ($('#tireRows')) {
     $('#tireRows').innerHTML = rows.length ? rows.map(t => {
       const cleanLoc = normalizeTireShelf(t.location);
       const displayLoc = (!cleanLoc || /^magazyn$/i.test(cleanLoc) || /^na\s*magazynie$/i.test(cleanLoc))
         ? '<span style="color:#b45309;font-weight:600;">Brak półki</span>'
         : esc(cleanLoc);
-      return `<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand || '—')}</td><td>${esc(t.size || '—')}</td><td class="loc">${displayLoc}</td><td>${esc(t.notes || '—')}</td><td><div class="row-actions"><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`;
+      return `<tr><td class="serial">${esc(t.serial)}</td><td>${esc(t.brand || '—')}</td><td>${esc(t.size || '—')}</td><td class="loc">${displayLoc}</td><td>${esc(t.notes || '—')}</td><td><div class="row-actions"><button type="button" class="btn" data-quick-move="${esc(t.id)}" title="Szybko zmień półkę">📍 Półka</button><button type="button" class="btn primary" data-edit="${esc(t.id)}">Edytuj</button><button type="button" class="btn danger" data-delete="${esc(t.id)}">Usuń</button></div></td></tr>`;
     }).join('') : '<tr><td colspan="6" class="empty">Brak zapisanych opon.</td></tr>';
   }
+
 
   const dl = $('#locationSuggestions');
   if (dl) dl.innerHTML = locs.map(l => `<option value="${esc(l)}"></option>`).join('');
@@ -4750,7 +4751,6 @@ function renderTireRackMap() {
 }
 
 
-
 // Automatycznie odświeżamy mapę za każdym razem, gdy odświeża się tabela opon
 const _origRenderTires = typeof render === 'function' ? render : null;
 if (_origRenderTires) {
@@ -4760,6 +4760,56 @@ if (_origRenderTires) {
   };
 }
 setTimeout(renderTireRackMap, 500);
+window.quickChangeTireLocation = async function(tireId) {
+  const t = (tires || []).find(x => x.id === tireId);
+  if (!t) return;
+
+  const autoSuggested = typeof window.autoAssignTireShelf === 'function'
+    ? window.autoAssignTireShelf(t.size)
+    : '';
+  const currentLoc = String(t.location || '').toUpperCase() === 'POCZEKALNIA'
+    ? autoSuggested
+    : (typeof normalizeTireShelf === 'function' ? normalizeTireShelf(t.location) : (t.location || autoSuggested));
+
+  const newLoc = prompt(
+    `Podaj nową półkę dla ${t.serial} (${t.brand || ''} ${t.size || ''}):\n` +
+    `Przykłady: 17" 1/1, 18" 2/3, 19" 1/2 lub POCZEKALNIA`,
+    currentLoc
+  );
+
+  if (newLoc === null) return;
+  const cleanLoc = newLoc.trim();
+  if (!cleanLoc) {
+    showAppToast('Lokalizacja nie może być pusta.', 'error');
+    return;
+  }
+
+  const isWaiting = cleanLoc.toUpperCase() === 'POCZEKALNIA';
+  const updated = {
+    ...t,
+    location: isWaiting ? 'POCZEKALNIA' : cleanLoc,
+    status: isWaiting ? 'Poczekalnia' : 'Na magazynie',
+    updatedAt: new Date().toISOString()
+  };
+
+  try {
+    setSyncStatus('Zmienianie lokalizacji…');
+    await updateRemote(updated);
+    await syncFromCloud({ allowMigration: false });
+    showAppToast(`📍 Przeniesiono ${t.serial} → ${updated.location}`);
+  } catch (err) {
+    showAppToast('Nie udało się zmienić lokalizacji: ' + err.message, 'error');
+  }
+};
+
+// Delegacja kliknięć dla przycisków szybkiej zmiany lokalizacji w Poczekalni, Mapie regałów i Tabeli opon
+document.addEventListener('click', (e) => {
+  const moveBtn = e.target.closest('[data-quick-move]');
+  if (moveBtn) {
+    e.preventDefault();
+    window.quickChangeTireLocation(moveBtn.dataset.quickMove);
+  }
+});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
