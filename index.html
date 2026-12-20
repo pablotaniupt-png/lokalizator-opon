@@ -3661,7 +3661,39 @@ function buildFullWaitingTireFromSpeech(rawText) {
 
 async function saveTireToWaitingRoom(parsed) {
   if (!parsed || (!parsed.brand && !parsed.size)) {
-    showAppToast('Nie rozpoznano marki ani rozmiaru opony. Spróbuj ponownie.', 'error');
+    showAppToast('Odrzucono: nie rozpoznano marki ani rozmiaru opony.', 'error');
+    return;
+  }
+
+  if (typeof ensureTireCatalogLoaded === 'function' && (!tireCatalogLoaded || !tireCatalogCache.length)) {
+    await ensureTireCatalogLoaded();
+  }
+
+  const catList = (typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache)) ? tireCatalogCache : [];
+  const spokenBrandModel = String(parsed.brand || '').trim().toLowerCase();
+  const baseSizeMatch = String(parsed.size || '').match(/(\d{3}\/\d{2}\s*R\d{2})/i);
+  const baseSizeClean = baseSizeMatch ? baseSizeMatch[1].replace(/\s+/g, '').toUpperCase() : '';
+
+  if (!spokenBrandModel || !baseSizeClean) {
+    showAppToast(`Odrzucono (niepełne dane): brak ${!spokenBrandModel ? 'marki/modelu' : 'rozmiaru'} z katalogu.`, 'error');
+    return;
+  }
+
+  const matchedInCatalog = catList.some(item => {
+    if (!item) return false;
+    const fullCatName = `${item.brand || ''} ${item.model || ''}`.trim().toLowerCase();
+    const catSize = String(item.size || '').replace(/\s+/g, '').toUpperCase();
+    return fullCatName === spokenBrandModel && (!catSize || catSize === baseSizeClean);
+  });
+
+  if (!matchedInCatalog) {
+    const modelExists = catList.some(item =>
+      `${item.brand || ''} ${item.model || ''}`.trim().toLowerCase() === spokenBrandModel
+    );
+    const reason = modelExists
+      ? `Rozmiar ${baseSizeMatch[1]} nie występuje dla modelu "${parsed.brand}" w KatalogOpon.`
+      : `Nie znaleziono modelu "${parsed.brand}" w KatalogOpon (wymagana pełna marka + model z katalogu).`;
+    showAppToast(`⛔ Zablokowano zapis: ${reason}`, 'error');
     return;
   }
 
@@ -3679,7 +3711,7 @@ async function saveTireToWaitingRoom(parsed) {
   const tire = normalizeTire({
     id: uid(),
     serial: autoSerial,
-    brand: parsed.brand || 'Nieznana marka',
+    brand: parsed.brand,
     size: parsed.size || '',
     status: 'Poczekalnia',
     location: 'POCZEKALNIA',
@@ -3692,8 +3724,9 @@ async function saveTireToWaitingRoom(parsed) {
   await addRemote(tire);
   trackSessionItem('tire', tire.serial);
   await syncFromCloud({ allowMigration: false });
-  showAppToast(`⏳ Dodano do poczekalni: ${tire.brand} ${tire.size}`);
+  showAppToast(`✅ Zweryfikowano z katalogiem i dodano: ${tire.brand} ${tire.size}`);
 }
+
 
 function startVoiceWaitingRoom() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
