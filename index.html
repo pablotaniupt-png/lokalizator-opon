@@ -2409,7 +2409,6 @@ function convertWordsToNumbersInSentence(text){
 function parseSpokenTireSentence(raw){
   let s = String(raw || '').toLowerCase().trim();
 
-  // Słownik fonetyczny marek (jak polskie STT zapisuje nazwy marek ze słuchu)
   const phoneticBrands = [
     [/\b(miszelin[a-z]*|miszlen[a-z]*|michelen[a-z]*|michalin[a-z]*|miszeling[a-z]*|michelin[a-z]*)\b/gi, 'michelin'],
     [/\b(pirel+i[a-z]*|pirel[a-z]*|pirreli[a-z]*)\b/gi, 'pirelli'],
@@ -2433,7 +2432,6 @@ function parseSpokenTireSentence(raw){
   ];
   phoneticBrands.forEach(([re, canonical]) => { s = s.replace(re, canonical); });
 
-  // Normalizacja ułamków i znaków
   s = s.replace(/(\d+)\s+i\s+p[óo][łl]/g, '$1,5')
        .replace(/(\d+)\s+(?:przecinek|kropka)\s+(\d+)/g, '$1,$2')
        .replace(/\bna\b/g, ' ')
@@ -2447,13 +2445,16 @@ function parseSpokenTireSentence(raw){
   const loc = typeof parseSpokenLocation === 'function' ? parseSpokenLocation(s) : '';
 
   const baseBrands = ['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Yokohama','Nokian','Falken','Toyo','Vredestein','Uniroyal','Kumho','Nexen','Kleber','BFGoodrich','Firestone','Fulda','Barum','Dębica','Imperial','Sava','Kormoran'];
-  const catalogBrands = Array.isArray(window.tireCatalogCache) ? [...new Set(window.tireCatalogCache.map(x => x.brand).filter(Boolean))] : [];
+  const catList = (typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache)) ? tireCatalogCache : [];
+  const catalogBrands = [...new Set(catList.map(x => x && x.brand).filter(Boolean))];
   const allBrands = [...new Set([...baseBrands, ...catalogBrands])];
 
   let foundBrand = '';
   let matchedBrandCanonical = '';
   for (const b of allBrands) {
-    const re = new RegExp(`\\b${b.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    const safeB = String(b || '').toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!safeB) continue;
+    const re = new RegExp(`\\b${safeB}\\b`, 'i');
     if (re.test(s)) {
       matchedBrandCanonical = b;
       foundBrand = b;
@@ -2461,10 +2462,10 @@ function parseSpokenTireSentence(raw){
     }
   }
 
-  if (matchedBrandCanonical && Array.isArray(window.tireCatalogCache) && window.tireCatalogCache.length) {
+  if (matchedBrandCanonical && catList.length) {
     const brandModels = [...new Set(
-      window.tireCatalogCache
-        .filter(x => String(x.brand || '').toLowerCase() === matchedBrandCanonical.toLowerCase())
+      catList
+        .filter(x => x && String(x.brand || '').toLowerCase() === matchedBrandCanonical.toLowerCase())
         .map(x => String(x.model || '').trim())
         .filter(Boolean)
     )].sort((a, b) => b.length - a.length);
@@ -2478,7 +2479,6 @@ function parseSpokenTireSentence(raw){
     }
   }
 
-  // Rozmiar: "225/45 R17", "225 45 17" lub sklejone "2254517"
   let sizeCode = '';
   const sizeSepMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[3-9]|2[0-3])\b/i);
   const sizeGluedMatch = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)(25|30|35|40|45|50|55|60|65|70|75|80)(1[3-9]|2[0-3])\b/);
@@ -2530,6 +2530,7 @@ function parseSpokenTireSentence(raw){
   const compactSpec = [sizeCode, loadIdx, dotYear, tread].filter(Boolean).join(' ');
   return { foundBrand, compactSpec, speedIdx, homs, loc };
 }
+
 
 
 let tireVoiceRec = null;
@@ -3704,29 +3705,35 @@ $('#voiceWaitingContinuousBtn')?.addEventListener('click', function () {
 });
 
 function buildFullWaitingTireFromSpeech(rawText) {
-  const spoken = typeof parseSpokenTireSentence === 'function'
-    ? parseSpokenTireSentence(rawText)
-    : { foundBrand: '', compactSpec: '', speedIdx: '', homs: [] };
+  try {
+    const spoken = typeof parseSpokenTireSentence === 'function'
+      ? parseSpokenTireSentence(rawText)
+      : { foundBrand: '', compactSpec: '', speedIdx: '', homs: [] };
 
-  let fullSize = '';
-  let autoNote = '';
+    let fullSize = '';
+    let autoNote = '';
 
-  if (spoken.compactSpec && typeof parseQuickTireSpec === 'function') {
-    const q = parseQuickTireSpec(spoken.compactSpec);
-    const sizeMatch = String(q.size || '').match(/^(\d{3}\/\d{2}\s*R\d{2})/i);
-    const baseSize = sizeMatch ? sizeMatch[1] : '';
-    const idxPart = (q.loadIndex || spoken.speedIdx) ? `${q.loadIndex || ''}${spoken.speedIdx || ''}` : '';
-    const homPart = Array.isArray(spoken.homs) && spoken.homs.length ? spoken.homs.join(' ') : '';
-    fullSize = [baseSize, idxPart, homPart].filter(Boolean).join(' ');
-    autoNote = q.autoNote || '';
+    if (spoken && spoken.compactSpec && typeof parseQuickTireSpec === 'function') {
+      const q = parseQuickTireSpec(spoken.compactSpec) || {};
+      const sizeMatch = String(q.size || '').match(/^(\d{3}\/\d{2}\s*R\d{2})/i);
+      const baseSize = sizeMatch ? sizeMatch[1] : '';
+      const idxPart = (q.loadIndex || spoken.speedIdx) ? `${q.loadIndex || ''}${spoken.speedIdx || ''}` : '';
+      const homPart = Array.isArray(spoken.homs) && spoken.homs.length ? spoken.homs.join(' ') : '';
+      fullSize = [baseSize, idxPart, homPart].filter(Boolean).join(' ');
+      autoNote = q.autoNote || '';
+    }
+
+    return {
+      brand: String((spoken && spoken.foundBrand) || '').trim(),
+      size: fullSize.trim(),
+      autoNote: autoNote.trim()
+    };
+  } catch (err) {
+    console.warn('buildFullWaitingTireFromSpeech:', err);
+    return { brand: '', size: '', autoNote: '' };
   }
-
-  return {
-    brand: String(spoken.foundBrand || '').trim(),
-    size: fullSize.trim(),
-    autoNote: autoNote.trim()
-  };
 }
+
 
 async function saveTireToWaitingRoom(parsed) {
   if (!parsed || (!parsed.brand && !parsed.size)) {
