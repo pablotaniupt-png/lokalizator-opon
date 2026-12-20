@@ -4267,6 +4267,8 @@ window.parseSpokenTireSentence = function(raw) {
     [/\bsnow\s+control\b/gi, 'snowcontrol'],
     [/\bseria\b/gi, 'serie'],
     [/\bplus\b/gi, '+'],
+    [/\b(?:green\s*tr[au]ck|win\s*tr[au]ck|wintrak|wintrac)\b/gi, 'wintrac'],
+    [/\b(?:kwa\s*truck|k[łl]a\s*trok|quatrak)\b/gi, 'quatrac'],
     [/\balpin\s*pięć\b/gi, 'alpin 5'],
     [/\balpin\s*sześć\b/gi, 'alpin 6'],
     [/\balpin\s*siedem\b/gi, 'alpin 7'],
@@ -4276,12 +4278,9 @@ window.parseSpokenTireSentence = function(raw) {
     [/\bultra\s*grip\b/gi, 'ultragrip'],
     [/\bwinter\s*kontakt\b/gi, 'wintercontact'],
     [/\bwejder\s*kontrol\b/gi, 'weather control']
-    [/\b(?:green\s*truck|win\s*truck|wintrak)\b/gi, 'wintrac'],
-    [/\b(?:kwa\s*truck|k[łl]a\s*trok|quatrak)\b/gi, 'quatrac'],
   ];
   phoneticModels.forEach(([re, canonical]) => { s = s.replace(re, canonical); });
 
-  // Rozkleja cyfrę modelu przyklejoną do rozmiaru, np. "serie 385 65 14" -> "serie 3 185 65 14"
   s = s.replace(/\b(serie|alpin|sottozero|winter|sport|pilot|blizzak|ultragrip|polaris|quatrac|quadraxer)\s+([1-9])([3-9]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[3-9]|2[0-3])\b/gi, '$1 $2 1$3 $4 $5');
 
   s = s.replace(/(\d+)\s+i\s+p[óo][łl]/g, '$1,5')
@@ -4303,7 +4302,7 @@ window.parseSpokenTireSentence = function(raw) {
     }
   }
 
-   if (typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache) && tireCatalogCache.length) {
+  if (typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache) && tireCatalogCache.length) {
     const candidates = foundBrand
       ? tireCatalogCache.filter(x => x && String(x.brand || '').toLowerCase() === foundBrand.toLowerCase())
       : tireCatalogCache;
@@ -4317,7 +4316,6 @@ window.parseSpokenTireSentence = function(raw) {
       if (!uniquePairs.has(key)) uniquePairs.set(key, { brand: bName, model: mName });
     });
 
-    // Uproszczenie fonetyczne (łączy podobne brzmieniowo litery: c/k, u/o, i/y, podwojone litery)
     const phonNorm = (str) => String(str || '').toLowerCase()
       .replace(/[^a-z0-9]/g, '')
       .replace(/ck|qu|k/g, 'c')
@@ -4371,7 +4369,6 @@ window.parseSpokenTireSentence = function(raw) {
         const isStop = stopWords.has(tok);
         const tokPhon = phonNorm(tok);
 
-        // Sprawdzamy dokładne lub fonetyczne/przybliżone trafienie wśród wypowiedzianych słów
         let matchedThisToken = false;
         if (s.includes(tok)) {
           matchedThisToken = true;
@@ -4407,8 +4404,6 @@ window.parseSpokenTireSentence = function(raw) {
     }
   }
 
-
-
   let sizeCode = '';
   const mSep = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[3-9]|2[0-3])\b/i);
   const mGlued = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)(25|30|35|40|45|50|55|60|65|70|75|80)(1[3-9]|2[0-3])\b/);
@@ -4439,9 +4434,9 @@ window.parseSpokenTireSentence = function(raw) {
   else if (/\bmo\b/i.test(s)) homs.push('MO');
 
   let dotYear = '';
-const mDot = tail.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i)
-          || tail.match(/\b20([1-3]\d)\b/)
-          || tail.match(/(?:[6-9]\d|1[0-4]\d)\s*[rstuhvwy]?\s+\b([1-3]\d)\b/i);
+  const mDot = tail.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i)
+            || tail.match(/\b20([1-3]\d)\b/)
+            || tail.match(/(?:[6-9]\d|1[0-4]\d)\s*[rstuhvwy]?\s+\b([1-3]\d)\b/i);
   if (mDot) dotYear = mDot[1];
 
   let tread = '';
