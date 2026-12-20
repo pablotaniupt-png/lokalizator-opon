@@ -4276,6 +4276,8 @@ window.parseSpokenTireSentence = function(raw) {
     [/\bultra\s*grip\b/gi, 'ultragrip'],
     [/\bwinter\s*kontakt\b/gi, 'wintercontact'],
     [/\bwejder\s*kontrol\b/gi, 'weather control']
+    [/\b(?:green\s*truck|win\s*truck|wintrak)\b/gi, 'wintrac'],
+    [/\b(?:kwa\s*truck|k[łl]a\s*trok|quatrak)\b/gi, 'quatrac'],
   ];
   phoneticModels.forEach(([re, canonical]) => { s = s.replace(re, canonical); });
 
@@ -4386,7 +4388,9 @@ window.parseSpokenTireSentence = function(raw) {
   else if (/\bmo\b/i.test(s)) homs.push('MO');
 
   let dotYear = '';
-  const mDot = tail.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i) || tail.match(/\b20([1-3]\d)\b/);
+const mDot = tail.match(/(?:rok|dot)\s*(?:20)?(\d{2})\b/i)
+          || tail.match(/\b20([1-3]\d)\b/)
+          || tail.match(/(?:[6-9]\d|1[0-4]\d)\s*[rstuhvwy]?\s+\b([1-3]\d)\b/i);
   if (mDot) dotYear = mDot[1];
 
   let tread = '';
