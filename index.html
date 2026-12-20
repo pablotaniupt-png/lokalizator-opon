@@ -4294,23 +4294,60 @@ window.parseSpokenTireSentence = function(raw) {
     }
   }
 
-  if (foundBrand && typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache)) {
-    const models = [...new Set(
-      tireCatalogCache
-        .filter(x => x && String(x.brand || '').toLowerCase() === foundBrand.toLowerCase())
-        .map(x => String(x.model || '').trim())
-        .filter(Boolean)
-    )].sort((a, b) => b.length - a.length);
+   if (typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache) && tireCatalogCache.length) {
+    // Jeśli marka padła, przeszukujemy jej modele; jeśli nie padła — przeszukujemy cały katalog!
+    const candidates = foundBrand
+      ? tireCatalogCache.filter(x => x && String(x.brand || '').toLowerCase() === foundBrand.toLowerCase())
+      : tireCatalogCache;
 
-    for (const mod of models) {
-      const modClean = mod.toLowerCase().replace(/[*]/g, '').trim();
-      const modWithoutSingleLetter = modClean.replace(/^[a-z]\s+/, '');
-      if ((modClean && s.includes(modClean)) || (modWithoutSingleLetter.length >= 5 && s.includes(modWithoutSingleLetter))) {
-        foundBrand = `${foundBrand} ${mod}`;
-        break;
+    const uniquePairs = new Map();
+    candidates.forEach(x => {
+      if (!x || !x.model) return;
+      const bName = String(x.brand || foundBrand || '').trim();
+      const mName = String(x.model || '').trim();
+      const key = `${bName}|${mName}`;
+      if (!uniquePairs.has(key)) uniquePairs.set(key, { brand: bName, model: mName });
+    });
+
+    const stopWords = new Set(['winter','sport','all','season','seasons','control','contact','performance','series','serie','pro','plus','evo','suv','hp','uhp','as','gen']);
+    let bestMatch = null;
+    let bestScore = 0;
+
+    uniquePairs.forEach(({ brand: bName, model: mName }) => {
+      const modClean = mName.toLowerCase().replace(/[*]/g, '').trim();
+      if (!modClean) return;
+
+      let score = 0;
+      // 1. Pełna nazwa modelu w zdaniu = maksymalny priorytet
+      if (s.includes(modClean)) score += 100 + modClean.length;
+
+      // 2. Punktacja za pojedyncze wyrazy z modelu (wystarczy jeden charakterystyczny wyraz!)
+      const tokens = modClean.split(/[\s\-]+/).filter(Boolean);
+      let hasUniqueWord = false;
+
+      tokens.forEach(tok => {
+        if (tok.length >= 4 && !stopWords.has(tok) && s.includes(tok)) {
+          score += 20 + tok.length;
+          hasUniqueWord = true;
+        } else if (tok.length >= 4 && stopWords.has(tok) && s.includes(tok)) {
+          score += 3;
+        } else if (/^\d{1,3}[a-z]?$/.test(tok) && new RegExp(`\\b${tok}\\b`).test(s)) {
+          score += 8; // zgodna cyfra wersji, np. "3" w "Serie 3" lub "6" w "Alpin 6"
+        }
+      });
+
+      // Akceptujemy dopasowanie jeśli padła pełna nazwa LUB chociaż 1 wyraz charakterystyczny modelu
+      if ((score >= 100 || hasUniqueWord) && score > bestScore) {
+        bestScore = score;
+        bestMatch = { brand: bName, model: mName };
       }
+    });
+
+    if (bestMatch) {
+      foundBrand = `${bestMatch.brand} ${bestMatch.model}`.trim();
     }
   }
+
 
   let sizeCode = '';
   const mSep = s.match(/\b(1[4-9]\d|2\d{2}|3[0-5]\d)[\s\/\-r]+(25|30|35|40|45|50|55|60|65|70|75|80)[\s\/\-r]+(1[3-9]|2[0-3])\b/i);
