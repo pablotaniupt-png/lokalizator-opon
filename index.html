@@ -96,13 +96,18 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </head>
 <body>
 <div class="app">
-<header style="padding:8px 0;margin-bottom:10px;justify-content:flex-start">
+<header style="padding:0;margin:0 0 12px 0">
+  <div style="background:linear-gradient(135deg,#0f5145 0%,#176b5b 100%);color:#fff;padding:12px 16px;border-radius:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+    <div style="font-size:20px;font-weight:800;letter-spacing:-0.01em;color:#fff">Magazyn Opon i Felg</div>
+    <span style="font-size:12px;font-weight:700;background:rgba(255,255,255,0.16);padding:4px 9px;border-radius:999px;color:#d6eee8">ONLINE</span>
+  </div>
   <nav class="nav" style="width:100%;display:flex;gap:8px">
-    <button class="active" data-view="dashboard" style="flex:1;padding:10px 12px;font-size:15px">Pulpit</button>
-    <button data-view="tires" style="flex:1;padding:10px 12px;font-size:15px">Opony</button>
-    <button data-view="rims" style="flex:1;padding:10px 12px;font-size:15px">Felgi</button>
+    <button class="active" data-view="dashboard" style="flex:1;padding:10px 12px;font-size:15px;font-weight:700">Pulpit</button>
+    <button data-view="tires" style="flex:1;padding:10px 12px;font-size:15px;font-weight:700">Opony</button>
+    <button data-view="rims" style="flex:1;padding:10px 12px;font-size:15px;font-weight:700">Felgi</button>
   </nav>
 </header>
+
 
 <section id="dashboard" class="view active">
   <!-- 1. POCZEKALNIA OPON -->
