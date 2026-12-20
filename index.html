@@ -6,7 +6,7 @@
 <meta name="description" content="Lokalizator opon – szybkie wyszukiwanie i zarządzanie lokalizacją opon.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png?v=5" type="image/png">
-<link rel="shortcut icon" href="favicon.png?v=5" type="image/png">
+<link rel="shortcut icon" href="favicon.png?v=5" type="image/png"
 <title>Lokalizator opon</title>
 <style>
 :root{--bg:#f4f6f8;--card:#fff;--text:#18212b;--muted:#66727f;--line:#e4e8ed;--accent:#176b5b;--accent2:#0f5145;--danger:#b42318;--shadow:0 8px 28px rgba(16,24,40,.07)}
@@ -2740,23 +2740,40 @@ function formatDisplayTireLocation(rawLoc) {
   return `<strong style="color:#0f5145;">${val}</strong>`;
 }
 
-function autoAssignTireShelf(targetSize) {
+window.autoAssignTireShelf = function(targetSize) {
   const diaMatch = String(targetSize || '').match(/R(\d{2})\b/i);
   const targetDia = diaMatch ? Number(diaMatch[1]) : 0;
-  const zones = getZonesForDiameter(targetDia);
-  const zoneShelves = buildZoneShelves(zones);
+
+  const zonesList = (typeof TIRE_WAREHOUSE_ZONES !== 'undefined') ? TIRE_WAREHOUSE_ZONES : [];
+  let zone = zonesList.find(z => targetDia >= z.minDia && targetDia <= z.maxDia) || zonesList[2] || { name: '17"', countReg: 25, maxPerShelf: 9, startReg: 31, endReg: 55 };
+
+  const countReg = Number(zone.countReg) || ((Number(zone.endReg) - Number(zone.startReg) + 1) || 10);
+  const prefix = zone.prefix || String(zone.name || '').replace('–', '-');
+  const maxPerShelf = Number(zone.maxPerShelf) || 9;
+
+  const zoneShelves = [];
+  for (let r = 1; r <= countReg; r++) {
+    for (let lvl = 1; lvl <= 3; lvl++) {
+      zoneShelves.push({
+        shelf: `${prefix} ${r}/${lvl}`,
+        oldShelf: zone.startReg ? `${Number(zone.startReg) + r - 1}/${lvl}` : `${r}/${lvl}`,
+        max: maxPerShelf
+      });
+    }
+  }
 
   const baseMatch = String(targetSize || '').match(/(\d{3}\/\d{2}\s*R\d{2})/i);
   const baseSizeClean = baseMatch ? baseMatch[1].replace(/\s+/g, ' ').toUpperCase() : '';
 
   const stats = new Map();
-  zoneShelves.forEach(item => stats.set(item.shelf, { total: 0, sameSize: 0, max: item.maxPerShelf }));
+  zoneShelves.forEach(item => stats.set(item.shelf, { total: 0, sameSize: 0, max: item.max }));
 
   (tires || []).forEach(t => {
     if (t.status && t.status !== 'Na magazynie') return;
-    const loc = normalizeTireShelf(t.location);
-    if (!stats.has(loc)) return;
-    const s = stats.get(loc);
+    const rawLoc = typeof normalizeTireShelf === 'function' ? normalizeTireShelf(t.location) : String(t.location || '').trim();
+    const matchedObj = zoneShelves.find(s => s.shelf === rawLoc || s.oldShelf === rawLoc);
+    if (!matchedObj) return;
+    const s = stats.get(matchedObj.shelf);
     s.total += 1;
     if (baseSizeClean && String(t.size || '').toUpperCase().includes(baseSizeClean)) {
       s.sameSize += 1;
@@ -2774,17 +2791,26 @@ function autoAssignTireShelf(targetSize) {
   if (bestFree.length) return bestFree[0][0];
 
   return zoneShelves[0].shelf;
-}
+};
 
 function refreshTireShelfUI() {
   const locInput = document.getElementById('quickTireLocation') || document.querySelector('#quickTireForm input[placeholder*="półk"], #quickTireForm input[placeholder*="automat"]');
   const sizeInput = document.getElementById('quickSize');
   if (!locInput) return;
 
+  const zonesList = (typeof TIRE_WAREHOUSE_ZONES !== 'undefined') ? TIRE_WAREHOUSE_ZONES : [];
+
   const dl = document.getElementById('tireLocationSuggestions');
   if (dl && !dl.children.length) {
-    const allShelves = buildZoneShelves(TIRE_WAREHOUSE_ZONES);
-    dl.innerHTML = allShelves.map(item => `<option value="${item.shelf}"></option>`).join('');
+    const opts = [];
+    zonesList.forEach(z => {
+      const c = Number(z.countReg) || ((Number(z.endReg) - Number(z.startReg) + 1) || 10);
+      const p = z.prefix || String(z.name || '').replace('–', '-');
+      for (let r = 1; r <= c; r++) {
+        for (let lvl = 1; lvl <= 3; lvl++) opts.push(`<option value="${p} ${r}/${lvl}"></option>`);
+      }
+    });
+    dl.innerHTML = opts.join('');
   }
 
   let hintBox = document.getElementById('tireShelfHintBox');
@@ -2798,33 +2824,49 @@ function refreshTireShelfUI() {
   const rawSize = (sizeInput ? sizeInput.value : '').replace(/\s+/g, '');
   const m = rawSize.match(/^(\d{3})(\d{2})(\d{2})/) || rawSize.match(/(\d{3})\/(\d{2})R(\d{2})/i);
   const parsedSize = m ? `${m[1]}/${m[2]} R${m[3]}` : '';
-  const targetDia = m ? Number(m[3]) : 0;
-  const zones = getZonesForDiameter(targetDia);
-  const zoneShelves = buildZoneShelves(zones);
+  const targetDia = m ? Number(m[3]) : (typeof selectedTireDia !== 'undefined' && selectedTireDia ? Number(selectedTireDia) : 0);
+
+  const zone = zonesList.find(z => targetDia >= z.minDia && targetDia <= z.maxDia) || zonesList[2] || { name: '17"', countReg: 25, maxPerShelf: 9, startReg: 31, endReg: 55 };
+  const countReg = Number(zone.countReg) || ((Number(zone.endReg) - Number(zone.startReg) + 1) || 10);
+  const prefix = zone.prefix || String(zone.name || '').replace('–', '-');
+  const maxPerShelf = Number(zone.maxPerShelf) || 9;
+
+  const zoneShelves = [];
+  for (let r = 1; r <= countReg; r++) {
+    for (let lvl = 1; lvl <= 3; lvl++) {
+      zoneShelves.push({
+        shortShelf: `${r}/${lvl}`,
+        shelf: `${prefix} ${r}/${lvl}`,
+        oldShelf: zone.startReg ? `${Number(zone.startReg) + r - 1}/${lvl}` : `${r}/${lvl}`,
+        maxPerShelf
+      });
+    }
+  }
 
   const counts = {};
   (tires || []).forEach(t => {
     if (t.status && t.status !== 'Na magazynie') return;
-    const loc = normalizeTireShelf(t.location);
-    if (/^\d+\/\d+$/.test(loc)) counts[loc] = (counts[loc] || 0) + 1;
+    const rawLoc = typeof normalizeTireShelf === 'function' ? normalizeTireShelf(t.location) : String(t.location || '').trim();
+    const matched = zoneShelves.find(s => s.shelf === rawLoc || s.oldShelf === rawLoc);
+    if (matched) counts[matched.shelf] = (counts[matched.shelf] || 0) + 1;
   });
 
-  const recommended = autoAssignTireShelf(parsedSize);
+  const recommended = window.autoAssignTireShelf(parsedSize || (targetDia ? `R${targetDia}` : ''));
   const recObj = zoneShelves.find(x => x.shelf === recommended) || zoneShelves[0];
-  const zoneTitle = zones.map(z => `${z.name} (${z.startReg}–${z.endReg})`).join(' + ');
+  const zoneTitle = `${zone.name} (1–${countReg})`;
 
-  locInput.placeholder = `Strefa ${zoneTitle} → automat: ${recommended} (${counts[recommended] || 0}/${recObj.maxPerShelf})`;
+  locInput.placeholder = `Strefa ${zoneTitle} → automat: ${recommended} (${counts[recommended] || 0}/${maxPerShelf})`;
 
   const topShelves = [
     recObj,
-    ...zoneShelves.filter(item => item.shelf !== recommended && (counts[item.shelf] || 0) < item.maxPerShelf)
+    ...zoneShelves.filter(item => item.shelf !== recommended && (counts[item.shelf] || 0) < maxPerShelf)
   ].slice(0, 5);
 
   hintBox.innerHTML = `<span style="font-weight:700">Strefa ${zoneTitle}:</span>` + topShelves.map((item, idx) => {
     const used = counts[item.shelf] || 0;
     const bg = idx === 0 ? '#176b5b' : '#e8f3f1';
     const col = idx === 0 ? '#fff' : '#0f5145';
-    return `<button type="button" data-pick-shelf="${item.shelf}" style="border:none; border-radius:6px; padding:4px 9px; cursor:pointer; font-weight:700; background:${bg}; color:${col};">${item.shelf} (${used}/${item.maxPerShelf})</button>`;
+    return `<button type="button" data-pick-shelf="${item.shelf}" style="border:none; border-radius:6px; padding:4px 9px; cursor:pointer; font-weight:700; background:${bg}; color:${col};">${item.shortShelf} (${used}/${maxPerShelf})</button>`;
   }).join('');
 
   hintBox.querySelectorAll('[data-pick-shelf]').forEach(btn => {
