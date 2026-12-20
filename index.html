@@ -4671,6 +4671,8 @@ function renderTireRackMap() {
       prevEl.innerHTML = '';
     } else {
       const list = shelfItems.get(selectedMapShelf) || [];
+      const shelfOnlyTires = (tires || []).filter(t => String(t.location || '').toUpperCase() !== 'POCZEKALNIA');
+
       prevEl.style.display = 'block';
       prevEl.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -4681,13 +4683,50 @@ function renderTireRackMap() {
           </div>
         </div>
         ${list.length
-          ? `<div style="display:flex;flex-direction:column;gap:5px">${list.map(t => `<div style="font-size:13px;background:#fff;padding:6px 10px;border-radius:6px;border:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <span><b>[${esc(t.serial)}]</b> ${esc(t.brand || '—')} — <b style="color:#0f766e">${esc(t.size || '—')}</b> <span style="color:#64748b">(${esc(t.notes || 'brak uwag')})</span></span>
-              <button type="button" class="btn" data-edit="${esc(t.id)}" style="padding:3px 8px;font-size:12px">Edytuj</button>
-            </div>`).join('')}</div>`
+          ? `<div style="display:flex;flex-direction:column;gap:6px">${list.map(t => {
+              const otherShelfTires = shelfOnlyTires.filter(x => x.id !== t.id);
+              const backupTires = tires;
+              tires = otherShelfTires;
+              const pairMate = typeof findMatchingTireForPair === 'function' ? findMatchingTireForPair(t) : null;
+              tires = backupTires;
+              const mateLoc = pairMate ? (typeof normalizeTireShelf === 'function' ? normalizeTireShelf(pairMate.location) : pairMate.location) : '';
+
+              return `<div style="font-size:13px;background:#fff;padding:7px 10px;border-radius:6px;border:1px solid ${pairMate ? '#10b981' : '#e2e8f0'};display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <div>
+                  <span><b>[${esc(t.serial)}]</b> ${esc(t.brand || '—')} — <b style="color:#0f766e">${esc(t.size || '—')}</b> <span style="color:#64748b">(${esc(t.notes || 'brak uwag')})</span></span>
+                  ${pairMate ? `<div style="font-size:12px;color:#059669;font-weight:700;margin-top:2px">🎯 Para dostępna: [${esc(pairMate.serial)}] na półce ${esc(mateLoc)} (${esc(pairMate.notes || '')})</div>` : ''}
+                </div>
+                <div style="display:flex;gap:5px">
+                  ${pairMate ? `<button type="button" class="btn primary" style="padding:4px 9px;font-size:12px;background:#059669;border-color:#059669" data-map-pair-a="${esc(t.serial)}" data-map-pair-b="${esc(pairMate.serial)}" data-map-pair-loc="${esc(mateLoc)}">🔗 Sparuj i zdejmij parę</button>` : ''}
+                  <button type="button" class="btn" data-edit="${esc(t.id)}" style="padding:3px 8px;font-size:12px">Edytuj</button>
+                </div>
+              </div>`;
+            }).join('')}</div>`
           : '<div style="font-size:13px;color:#059669;font-weight:600">Ta półka jest obecnie całkowicie pusta.</div>'
         }
       `;
+
+      prevEl.querySelectorAll('[data-map-pair-a]').forEach(pBtn => {
+        pBtn.addEventListener('click', async () => {
+          const serA = pBtn.dataset.mapPairA;
+          const serB = pBtn.dataset.mapPairB;
+          const locB = pBtn.dataset.mapPairLoc;
+          const ok = await showAppConfirm(
+            `Skompletować parę ${serA} + ${serB} (półka ${locB}) i zdjąć obie pojedynki z regałów?`,
+            { title: '🎯 Kompletowanie pary z regałów', confirmText: 'Tak, zdejmij parę' }
+          );
+          if (!ok) return;
+          try {
+            setSyncStatus('Zdejmowanie pary z regałów…');
+            await deleteRemote(serA);
+            await deleteRemote(serB);
+            await syncFromCloud({ allowMigration: false });
+            showAppToast(`Skompletowano parę ${serA} + ${serB} i zdjęto z regałów!`);
+          } catch (err) {
+            showAppToast('Błąd parowania: ' + err.message, 'error');
+          }
+        });
+      });
 
       document.getElementById('useSelectedMapShelfBtn')?.addEventListener('click', () => {
         const locInp = document.getElementById('quickTireLocation');
@@ -4709,6 +4748,7 @@ function renderTireRackMap() {
     }
   }
 }
+
 
 
 // Automatycznie odświeżamy mapę za każdym razem, gdy odświeża się tabela opon
