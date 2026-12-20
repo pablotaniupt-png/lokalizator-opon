@@ -126,10 +126,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 
 
 <div class="hero" style="background:linear-gradient(135deg,#0f5145 0%,#176b5b 100%);color:#fff;border:1px solid #0f5145">
-  <h2 style="color:#fff">Gdzie znajduje się opona?</h2>
-  <p style="color:#d6eee8">Wpisz numer seryjny i od razu sprawdź jej lokalizację.</p>
-  <div class="toolbar">
-    <input id="quickSearch" class="search" placeholder="Wyszukaj numer seryjny..." style="background:#fff;color:#18212b">
+ <h2 style="color:#fff">Gdzie znajduje się opona?</h2>
+<p style="color:#d6eee8">Wpisz markę, model, rozmiar (np. 225/45 R17 lub 2254517) albo numer seryjny.</p>
+<div class="toolbar">
+  <input id="quickSearch" class="search" placeholder="Szukaj po marce, modelu, rozmiarze (np. 2254517) lub numerze..." style="background:#fff;color:#18212b">
     <button type="button" class="btn" id="voiceTireSearchBtn" title="Szukaj głosem" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-size:16px;padding:0 12px">🎤</button>
     <button class="btn" id="quickBtn" style="background:#0b3d34;color:#fff;border:1px solid #082e27;font-weight:700">Szukaj</button>
   </div>
@@ -298,11 +298,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
   <select id="filterLocation" class="btn"><option value="">Wszystkie lokalizacje</option></select>
 </div>
 <div class="table-wrap"><table class="table"><thead><tr><th>Numer seryjny</th><th>Marka</th><th>Rozmiar</th><th>Lokalizacja</th><th>Uwagi (DOT / mm)</th><th>Akcje</th></tr></thead><tbody id="tireRows"></tbody></table></div>
-</div>
-
-
-<th>Lokalizacja</th><th>Uwagi (DOT / mm)</th><th>Akcje</th>
-</tr></thead><tbody id="tireRows"></tbody></table></div>
 </div>
 
 </section>
@@ -4810,6 +4805,94 @@ document.addEventListener('click', (e) => {
     window.quickChangeTireLocation(moveBtn.dataset.quickMove);
   }
 });
+window.runDashboardTireSearch = function() {
+  const inp = document.getElementById('quickSearch');
+  const resEl = document.getElementById('quickResult');
+  if (!inp || !resEl) return;
+
+  const rawQ = inp.value.trim();
+  if (!rawQ) {
+    resEl.innerHTML = '';
+    return;
+  }
+
+  // Normalizacja wpisanego rozmiaru (np. "2254517" lub "225 45 17" -> "225/45 R17")
+  let normalizedQ = rawQ.toLowerCase();
+  const gluedSize = rawQ.replace(/\s+/g, '').match(/^(\d{3})(\d{2})(\d{2})$/);
+  const altSizeQ = gluedSize ? `${gluedSize[1]}/${gluedSize[2]} r${gluedSize[3]}` : '';
+
+  const tokens = normalizedQ.split(/\s+/).filter(Boolean);
+
+  const matches = (tires || []).filter(t => {
+    const serial = String(t.serial || '').toLowerCase();
+    const brand = String(t.brand || '').toLowerCase();
+    const size = String(t.size || '').toLowerCase();
+    const sizeCompact = size.replace(/[\s\/r\-]+/g, '');
+    const loc = String(t.location || '').toLowerCase();
+    const notes = String(t.notes || '').toLowerCase();
+    const haystack = `${serial} ${brand} ${size} ${sizeCompact} ${loc} ${notes}`;
+
+    if (altSizeQ && (size.includes(altSizeQ) || sizeCompact.includes(gluedSize[0]))) return true;
+    return tokens.every(tok => haystack.includes(tok));
+  });
+
+  if (!matches.length) {
+    resEl.innerHTML = `<div style="background:rgba(255,255,255,0.14);padding:10px 12px;border-radius:10px;color:#fff;font-size:13.5px">Nie znaleziono opon pasujących do „<b>${esc(rawQ)}</b>”.</div>`;
+    return;
+  }
+
+  resEl.innerHTML = `
+    <div style="font-size:12.5px;color:#d6eee8;margin-bottom:6px;font-weight:700">Znaleziono: ${matches.length} szt.</div>
+    <div style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto">
+      ${matches.slice(0, 30).map(t => {
+        const cleanLoc = typeof normalizeTireShelf === 'function' ? normalizeTireShelf(t.location) : String(t.location || '').trim();
+        const isWaiting = cleanLoc.toUpperCase() === 'POCZEKALNIA';
+        const locBadge = isWaiting
+          ? '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:6px;font-weight:800">⏳ POCZEKALNIA</span>'
+          : `<span style="background:#dcfce7;color:#065f46;padding:2px 8px;border-radius:6px;font-weight:800">📍 ${esc(cleanLoc || 'Brak półki')}</span>`;
+
+        return `<div style="background:#fff;color:#0f172a;padding:9px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div>
+            <div style="font-weight:800;font-size:14px">
+              <span style="color:#64748b;font-size:12px">[${esc(t.serial)}]</span> ${esc(t.brand || '—')} — <span style="color:#0f766e">${esc(t.size || '—')}</span>
+            </div>
+            <div style="font-size:12px;color:#475569;margin-top:2px">${esc(t.notes || 'Brak uwag')}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${locBadge}
+            <button type="button" class="btn" data-quick-move="${esc(t.id)}" style="padding:4px 8px;font-size:12px">Zmień półkę</button>
+            <button type="button" class="btn primary" data-edit="${esc(t.id)}" style="padding:4px 8px;font-size:12px">Edytuj</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+
+  resEl.querySelectorAll('[data-edit]').forEach(btn => {
+    btn.addEventListener('click', () => { if (typeof openTire === 'function') openTire(btn.dataset.edit); });
+  });
+};
+
+// Podpinamy na czysto pod #quickBtn oraz #quickSearch (zastępując stary handler szukający tylko po serialu)
+const oldQuickBtn = document.getElementById('quickBtn');
+if (oldQuickBtn) {
+  const newQuickBtn = oldQuickBtn.cloneNode(true);
+  oldQuickBtn.parentNode.replaceChild(newQuickBtn, oldQuickBtn);
+  newQuickBtn.addEventListener('click', window.runDashboardTireSearch);
+}
+
+const oldQuickSearch = document.getElementById('quickSearch');
+if (oldQuickSearch) {
+  const newQuickSearch = oldQuickSearch.cloneNode(true);
+  oldQuickSearch.parentNode.replaceChild(newQuickSearch, oldQuickSearch);
+  newQuickSearch.addEventListener('input', window.runDashboardTireSearch);
+  newQuickSearch.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      window.runDashboardTireSearch();
+    }
+  });
+}
 
 </script>
 <datalist id="locationSuggestions"></datalist>
