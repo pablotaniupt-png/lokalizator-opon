@@ -96,64 +96,71 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 </head>
 <body>
 <div class="app">
-<header>
-<div class="brand"><div class="logo">O</div><div><h1>Lokalizator opon</h1><p>Szybkie wyszukiwanie lokalizacji w magazynie</p></div></div>
-<nav class="nav"><button class="active" data-view="dashboard">Pulpit</button><button data-view="tires">Opony</button><button data-view="rims">Felgi</button></nav>
+<header style="padding:8px 0;margin-bottom:10px;justify-content:flex-start">
+  <nav class="nav" style="width:100%;display:flex;gap:8px">
+    <button class="active" data-view="dashboard" style="flex:1;padding:10px 12px;font-size:15px">Pulpit</button>
+    <button data-view="tires" style="flex:1;padding:10px 12px;font-size:15px">Opony</button>
+    <button data-view="rims" style="flex:1;padding:10px 12px;font-size:15px">Felgi</button>
+  </nav>
 </header>
 
 <section id="dashboard" class="view active">
-  <!-- KOMPAKTOWY PASEK POCZEKALNI -->
-  <div class="card" style="margin:0 0 12px 0;padding:8px 12px;background:#f0fdf4;border:1.5px solid #86efac">
+  <!-- 1. POCZEKALNIA OPON -->
+  <div class="card" style="margin:0 0 12px 0;padding:12px 14px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-      <div style="font-size:16px;color:#065f46;font-weight:700">
+      <div style="font-size:15px;color:#065f46;font-weight:800">
         🎙️ Poczekalnia opon: <b id="dashWaitingCount">0</b> szt.
       </div>
-      <div style="display:flex;gap:6px">
-        <button type="button" id="dashVoiceWaitingBtn" class="btn primary" style="padding:8px 12px;font-size:16px;background:#0f766e;border-color:#0f766e">
-          🎙️ Dyktuj opone
+      <div style="display:flex;gap:8px">
+        <button type="button" id="dashVoiceWaitingBtn" class="btn primary" style="padding:8px 12px;font-size:14px;font-weight:700;background:#0f766e;border-color:#0f766e">
+          🎙️ Dyktuj oponę
         </button>
-        <button type="button" id="dashGoWaitingBtn" class="btn" style="padding:8px 12px;font-size:16px">
+        <button type="button" id="dashGoWaitingBtn" class="btn" style="padding:8px 12px;font-size:14px;font-weight:700">
           ⏳ Otwórz
         </button>
       </div>
     </div>
-    <div id="dashVoiceLiveBox" style="display:none;margin-top:8px;padding:6px 10px;background:#fff;border:1px solid #6ee7b7;border-radius:8px;font-size:12.5px;color:#065f46">
+    <div id="dashVoiceLiveBox" style="display:none;margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #6ee7b7;border-radius:8px;font-size:13px;color:#065f46">
       <div id="dashVoiceLiveTranscript" style="font-style:italic">Słucham...</div>
       <div id="dashVoiceLiveParsed" style="font-weight:700;margin-top:2px"></div>
     </div>
   </div>
 
-  <!-- WYSZUKIWARKA OPON (BEZ ZBĘDNEGO PRZYCISKU SZUKAJ) -->
-  <div class="hero" style="padding:16px 16px;background:linear-gradient(135deg,#0f5145 0%,#176b5b 100%);color:#fff;border:1px solid #0f5145">
-    <h2 style="color:#fff;margin:0 0 4px;font-size:18px">Gdzie znajduje się opona?</h2>
+  <!-- 2. SZYBKIE SZUKANIE OPON -->
+  <div class="hero" style="margin:0 0 12px 0;padding:14px 16px;background:linear-gradient(135deg,#0f5145 0%,#176b5b 100%);color:#fff;border:1px solid #0f5145;border-radius:14px">
+    <h2 style="color:#fff;margin:0 0 4px;font-size:17px">Gdzie znajduje się opona?</h2>
     <p style="color:#d6eee8;margin:0 0 10px;font-size:13px">Wpisz markę, model, rozmiar (np. 2254517) lub numer seryjny.</p>
-    <div class="toolbar" style="margin-bottom:0">
-      <input id="quickSearch" class="search" placeholder="Marka, model, rozmiar (np. 2254517) lub numer..." style="background:#fff;color:#18212b;flex:1">
-      <button type="button" class="btn" id="voiceTireSearchBtn" title="Szukaj głosem" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-size:16px;padding:0 12px">🎤</button>
+    <div class="toolbar" style="margin-bottom:0;gap:8px">
+      <input id="quickSearch" class="search" placeholder="Marka, model, rozmiar (np. 2254517) lub numer..." style="background:#fff;color:#18212b;flex:1;height:42px;font-size:14px">
+      <button type="button" class="btn" id="voiceTireSearchBtn" title="Szukaj opon głosem" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;height:42px;padding:0 12px;font-size:16px">🎤</button>
     </div>
     <div id="quickResult" style="margin-top:10px"></div>
   </div>
 
-<div class="hero" style="margin-top:16px;background:linear-gradient(135deg,#0f5145 0%,#176b5b 100%);color:#fff;border:1px solid #0f5145">
-  <h2 style="color:#fff">Szybkie szukanie felg </h2>
-  <p style="color:#d6eee8">Wpisz mniej niż 7 znaków (np. <b>87</b>), aby szukać po Stylingu, lub dokładnie 7 znaków (np. <b>6753516</b>), aby szukać po numerze OEM.</p>
-  <div class="toolbar" style="margin-bottom:0">
-    <input id="dashRimSmartInput" class="search" placeholder="Styling (< 7 znaków) lub OEM (7 znaków)..." autocomplete="off" style="background:#fff;color:#18212b">
-    <button type="button" class="btn" id="voiceRimSearchBtn" title="Szukaj felg głosem" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-size:16px;padding:0 12px">🎤</button>
-    <button type="button" class="btn" id="openQuickLabelModalBtn" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;font-weight:700">🖨 Etykieta</button>
+  <!-- 3. SZYBKIE SZUKANIE FELG -->
+  <div class="hero" style="margin:0 0 12px 0;padding:14px 16px;background:linear-gradient(135deg,#0f5145 0%,#176b5b 100%);color:#fff;border:1px solid #0f5145;border-radius:14px">
+    <h2 style="color:#fff;margin:0 0 4px;font-size:17px">Szybkie szukanie felg</h2>
+    <p style="color:#d6eee8;margin:0 0 10px;font-size:13px">Wpisz mniej niż 7 znaków (np. <b>87</b>) dla Stylingu lub 7 znaków (np. <b>6753516</b>) dla OEM.</p>
+    <div class="toolbar" style="margin-bottom:0;gap:8px">
+      <input id="dashRimSmartInput" class="search" placeholder="Styling (< 7 znaków) lub OEM (7 znaków)..." autocomplete="off" style="background:#fff;color:#18212b;flex:1;height:42px;font-size:14px">
+      <button type="button" class="btn" id="voiceRimSearchBtn" title="Szukaj felg głosem" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;height:42px;padding:0 12px;font-size:16px">🎤</button>
+      <button type="button" class="btn" id="openQuickLabelModalBtn" style="background:#fff;color:#0f5145;border:1px solid #d6eee8;height:42px;padding:0 12px;font-size:14px;font-weight:700">🖨 Etykieta</button>
+    </div>
+    <div id="dashRimSmartResult" style="margin-top:10px"></div>
   </div>
-  <div id="dashRimSmartResult" style="margin-top:12px"></div>
-</div>
-<div class="card" style="margin-top:16px">
-  <h3 style="margin-top:0">Raporty PDF na e-mail</h3>
-  <p class="label">Wyślij na pocztę zestawienie PDF z pozycji dodanych w tej sesji lub pełny stan magazynu.</p>
-  <div class="toolbar" style="margin-bottom:0">
-    <button type="button" class="btn primary" id="sendSessionPdfBtn" style="background:#176b5b;border-color:#0f5145">📧 PDF z tej sesji (<span id="sessionCountBadge">0</span>)</button>
-    <button type="button" class="btn" id="sendAllPdfBtn" style="border-color:#176b5b;color:#0f5145;font-weight:700">📄 PDF cały stan magazynu</button>
-    <button type="button" class="btn" id="clearSessionPdfBtn" title="Wyzeruj licznik bieżącej sesji">✕ Wyczyść sesję</button>
+
+  <!-- 4. RAPORTY PDF NA E-MAIL -->
+  <div class="card" style="margin:0;padding:14px 16px;border-radius:14px">
+    <h2 style="margin:0 0 4px;font-size:17px">Raporty PDF na e-mail</h2>
+    <p class="label" style="margin:0 0 10px;font-size:13px">Wyślij zestawienie PDF z bieżącej sesji lub pełny stan magazynu.</p>
+    <div class="toolbar" style="margin-bottom:0;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn primary" id="sendSessionPdfBtn" style="padding:8px 12px;font-size:13.5px;background:#176b5b;border-color:#0f5145">📧 PDF z sesji (<span id="sessionCountBadge">0</span>)</button>
+      <button type="button" class="btn" id="sendAllPdfBtn" style="padding:8px 12px;font-size:13.5px;border-color:#176b5b;color:#0f5145;font-weight:700">📄 PDF cały magazyn</button>
+      <button type="button" class="btn" id="clearSessionPdfBtn" style="padding:8px 12px;font-size:13.5px" title="Wyzeruj licznik bieżącej sesji">✕ Wyczyść sesję</button>
+    </div>
+    <div id="sessionPdfInfo" class="label" style="margin-top:8px;font-size:12.5px">W bieżącej sesji: 0 opon, 0 wpisów felg.</div>
   </div>
-  <div id="sessionPdfInfo" class="label" style="margin-top:8px">W bieżącej sesji: 0 opon, 0 wpisów felg.</div>
-</div>
+
 
 <div class="card" style="margin-top:16px">
 <h3 style="margin-top:0">Kopia zapasowa danych</h3>
