@@ -4402,7 +4402,7 @@ window.parseSpokenTireSentence = function(raw) {
   phoneticMap.forEach(([re, canonical]) => { s = s.replace(re, canonical); });
 
   const phoneticModels = [
-    [/\b(?:pi|pe|p)\s*zero\b/gi, 'p zero'],
+    [/\b(?:pi|pe|p)\s*(?:zero|0)\b/gi, 'p zero'],
     [/\bsoto\s*zero\b/gi, 'sottozero'],
     [/\bczinturato\b/gi, 'cinturato'],
     [/\bkros\s*klajmat\b/gi, 'crossclimate'],
