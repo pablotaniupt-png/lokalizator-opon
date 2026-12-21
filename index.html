@@ -268,6 +268,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
       </button>
       <button type="button" id="voiceWaitingContinuousBtn" class="btn" title="Po zapisaniu automatycznie nasłuchuje kolejnej opony">
         🔁 Tryb ciągły: WYŁ
+        <button type="button" class="btn" id="voiceHandsFreeCmdBtn" style="font-weight:700;border-color:#0f766e;color:#0f5145">🗣️ Komendy głosowe: WYŁ</button>
       </button>
     </div>
   </div>
@@ -4948,6 +4949,183 @@ if (oldQuickSearch) {
     }
   });
 }
+let handsFreeVoiceActive = false;
+let handsFreeRec = null;
+let handsFreeState = 'IDLE'; // 'IDLE' (czeka na "wprowadź oponę") | 'RECORDING' (zbiera oponę do "zapisz")
+let handsFreeBuffer = '';
+
+function updateHandsFreeBanner(statusText, subText = '') {
+  const liveBox = document.getElementById('voiceLiveBox');
+  const dashLiveBox = document.getElementById('dashVoiceLiveBox');
+  const liveTranscript = document.getElementById('voiceLiveTranscript');
+  const dashLiveTranscript = document.getElementById('dashVoiceLiveTranscript');
+  const liveParsed = document.getElementById('voiceLiveParsed');
+  const dashLiveParsed = document.getElementById('dashVoiceLiveParsed');
+
+  if (liveBox) liveBox.style.display = handsFreeVoiceActive ? 'block' : 'none';
+  if (dashLiveBox) dashLiveBox.style.display = handsFreeVoiceActive ? 'block' : 'none';
+  if (liveTranscript) liveTranscript.textContent = statusText;
+  if (dashLiveTranscript) dashLiveTranscript.textContent = statusText;
+  if (liveParsed) liveParsed.textContent = subText;
+  if (dashLiveParsed) dashLiveParsed.textContent = subText;
+}
+
+function startHandsFreeVoiceLoop() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showAppToast('Przeglądarka nie obsługuje rozpoznawania mowy.', 'error');
+    return;
+  }
+
+  if (handsFreeRec) {
+    try { handsFreeRec.abort(); } catch (e) {}
+    handsFreeRec = null;
+  }
+
+  if (!handsFreeVoiceActive) return;
+
+  const rec = new SpeechRec();
+  handsFreeRec = rec;
+  rec.lang = 'pl-PL';
+  rec.continuous = false; // Stabilne wznawianie fragment po fragmencie
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+
+  rec.onresult = async (event) => {
+    let chunk = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (event.results[i].isFinal) chunk += ' ' + event.results[i][0].transcript;
+    }
+    const raw = chunk.trim();
+    if (!raw) return;
+    const low = raw.toLowerCase();
+
+    // 1. Komenda wyłączenia trybu komend
+    if (/\b(wyłącz mikrofon|koniec dyktowania|zakończ tryb)\b/i.test(low)) {
+      toggleHandsFreeVoice(false);
+      showAppToast('Wyłączono tryb komend głosowych.', 'info');
+      return;
+    }
+
+    // 2. Komenda startu nowej opony: "wprowadź oponę" / "dodaj oponę" / "nowa opona"
+    const startMatch = low.match(/\b(?:wprowad[źz]|dodaj|nowa)\s+opon[ęea]\b/i);
+    if (startMatch) {
+      handsFreeState = 'RECORDING';
+      // Jeśli od razu po komendzie w tym samym zdaniu padły dane opony — zachowujemy je!
+      const afterCmd = raw.slice(startMatch.index + startMatch[0].length).trim();
+      handsFreeBuffer = afterCmd;
+
+      // Sprawdzamy, czy na końcu tego samego zdania nie padło już "zapisz"
+      if (/\b(zapisz|zatwierd[źz]|gotowe)\b\s*$/i.test(handsFreeBuffer)) {
+        const cleanSpec = handsFreeBuffer.replace(/\b(zapisz|zatwierd[źz]|gotowe)\b\s*$/i, '').trim();
+        handsFreeState = 'IDLE';
+        handsFreeBuffer = '';
+        updateHandsFreeBanner('💾 Zapisuję oponę...', cleanSpec);
+        if (cleanSpec && typeof buildFullWaitingTireFromSpeech === 'function' && typeof saveTireToWaitingRoom === 'function') {
+          const parsed = buildFullWaitingTireFromSpeech(cleanSpec);
+          await saveTireToWaitingRoom(parsed);
+        }
+        updateHandsFreeBanner('👂 Czekam na komendę: „Wprowadź oponę”...', '');
+        return;
+      }
+
+      const prev = handsFreeBuffer && typeof buildFullWaitingTireFromSpeech === 'function'
+        ? buildFullWaitingTireFromSpeech(handsFreeBuffer)
+        : { brand: '', size: '', autoNote: '' };
+      updateHandsFreeBanner(
+        `🔴 DYKTUJESZ OPONĘ: "${handsFreeBuffer || 'mów teraz...'}"`,
+        `Rozpoznano: ${prev.brand || '—'} | ${prev.size || '—'} | ${prev.autoNote || '—'} (powiedz „Zapisz” na koniec)`
+      );
+      return;
+    }
+
+    // 3. Jeśli jesteśmy w trakcie dyktowania opony (RECORDING)
+    if (handsFreeState === 'RECORDING') {
+      // Komenda resetu bieżącej opony: "od nowa" / "wyczyść"
+      if (/\b(od nowa|wyczy[śs][ćc]|anuluj)\b/i.test(low)) {
+        handsFreeBuffer = '';
+        updateHandsFreeBanner('🔴 Wyczyszczono — mów parametry opony od nowa (potem „Zapisz”)...', '');
+        return;
+      }
+
+      // Komenda zapisu: "zapisz" / "zatwierdź" / "gotowe"
+      const saveMatch = low.match(/\b(zapisz|zatwierd[źz]|gotowe)\b/i);
+      if (saveMatch) {
+        const beforeSave = raw.slice(0, saveMatch.index).trim();
+        const finalText = `${handsFreeBuffer} ${beforeSave}`.trim();
+        handsFreeState = 'IDLE';
+        handsFreeBuffer = '';
+
+        updateHandsFreeBanner('💾 Zapisuję oponę...', `Tekst: "${finalText}"`);
+        if (finalText && typeof buildFullWaitingTireFromSpeech === 'function' && typeof saveTireToWaitingRoom === 'function') {
+          const parsed = buildFullWaitingTireFromSpeech(finalText);
+          try {
+            await saveTireToWaitingRoom(parsed);
+          } catch (err) {
+            showAppToast('Błąd zapisu: ' + err.message, 'error');
+          }
+        }
+        updateHandsFreeBanner('👂 Czekam na komendę: „Wprowadź oponę”...', '');
+        return;
+      }
+
+      // Dopisujemy kolejną część zdania do bufora opony
+      handsFreeBuffer = `${handsFreeBuffer} ${raw}`.trim();
+      const prev = typeof buildFullWaitingTireFromSpeech === 'function'
+        ? buildFullWaitingTireFromSpeech(handsFreeBuffer)
+        : { brand: '', size: '', autoNote: '' };
+      updateHandsFreeBanner(
+        `🔴 DYKTUJESZ OPONĘ: "${handsFreeBuffer}"`,
+        `Rozpoznano: ${prev.brand || '—'} | ${prev.size || '—'} | ${prev.autoNote || '—'} (powiedz „Zapisz”)`
+      );
+    } else {
+      // Jesteśmy w trybie czuwania (IDLE) — podpowiadamy komendę
+      updateHandsFreeBanner(`👂 Usłyszano: "${raw}" — powiedz „Wprowadź oponę”, aby zacząć.`, '');
+    }
+  };
+
+  rec.onend = () => {
+    handsFreeRec = null;
+    if (handsFreeVoiceActive) {
+      setTimeout(() => startHandsFreeVoiceLoop(), 150);
+    }
+  };
+
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'audio-capture') {
+      toggleHandsFreeVoice(false);
+      showAppToast('Brak dostępu do mikrofonu: ' + e.error, 'error');
+    }
+  };
+
+  try { rec.start(); } catch (e) {}
+}
+
+function toggleHandsFreeVoice(forceState) {
+  handsFreeVoiceActive = typeof forceState === 'boolean' ? forceState : !handsFreeVoiceActive;
+  handsFreeState = 'IDLE';
+  handsFreeBuffer = '';
+
+  const btn = document.getElementById('voiceHandsFreeCmdBtn');
+  if (btn) {
+    btn.textContent = handsFreeVoiceActive ? '🛑 Komendy głosowe: WŁ' : '🗣️ Komendy głosowe: WYŁ';
+    btn.style.background = handsFreeVoiceActive ? '#b42318' : '';
+    btn.style.color = handsFreeVoiceActive ? '#fff' : '#0f5145';
+  }
+
+  if (handsFreeVoiceActive) {
+    updateHandsFreeBanner('👂 Tryb komend aktywny — powiedz: „Wprowadź oponę”...', '');
+    startHandsFreeVoiceLoop();
+  } else {
+    if (handsFreeRec) {
+      try { handsFreeRec.abort(); } catch (e) {}
+      handsFreeRec = null;
+    }
+    updateHandsFreeBanner('', '');
+  }
+}
+
+document.getElementById('voiceHandsFreeCmdBtn')?.addEventListener('click', () => toggleHandsFreeVoice());
 
 </script>
 <datalist id="locationSuggestions"></datalist>
