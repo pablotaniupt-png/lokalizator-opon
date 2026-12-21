@@ -2437,15 +2437,31 @@ $('#voiceFillTireBtn')?.addEventListener('click', function(){
     return;
   }
 
+  // Zapewniamy załadowanie katalogu opon, aby dopasować markę, model i rozmiary
+  if (typeof ensureTireCatalogLoaded === 'function' && (!tireCatalogLoaded || !tireCatalogCache.length)) {
+    ensureTireCatalogLoaded();
+  }
+
   const rec = new SpeechRec();
   tireVoiceRec = rec;
   rec.lang = 'pl-PL';
-  rec.continuous = true;     // Nie wyłącza się przy pauzach w mówieniu
+  rec.continuous = true;
   rec.interimResults = false;
 
   const origText = this.textContent;
   this.textContent = '⏹ Stop (mówisz...)';
   this.style.background = '#b42318';
+
+  // Kontener podglądu na żywo pod przyciskiem dyktowania w formularzu
+  let formLiveBox = document.getElementById('formTireVoiceLiveBox');
+  if (!formLiveBox) {
+    formLiveBox = document.createElement('div');
+    formLiveBox.id = 'formTireVoiceLiveBox';
+    formLiveBox.style.cssText = 'margin-top:8px;padding:8px 12px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;font-size:13px;color:#065f46;width:100%';
+    this.parentElement?.insertAdjacentElement('afterend', formLiveBox);
+  }
+  formLiveBox.style.display = 'block';
+  formLiveBox.innerHTML = '<div style="font-style:italic">Słucham... Powiedz markę, model, rozmiar, indeks, DOT i bieżnik...</div>';
 
   let fullTranscript = '';
 
@@ -2458,26 +2474,50 @@ $('#voiceFillTireBtn')?.addEventListener('click', function(){
     const cleaned = fullTranscript.trim();
     if(!cleaned) return;
 
-    const parsed = parseSpokenTireSentence(cleaned);
-    if(parsed.foundBrand && $('#quickBrand')) $('#quickBrand').value = parsed.foundBrand;
+    const parsed = typeof window.parseSpokenTireSentence === 'function'
+      ? window.parseSpokenTireSentence(cleaned)
+      : parseSpokenTireSentence(cleaned);
+
+    const preview = typeof buildFullWaitingTireFromSpeech === 'function'
+      ? buildFullWaitingTireFromSpeech(cleaned)
+      : { brand: parsed.foundBrand, size: parsed.compactSpec, autoNote: '' };
+
+    formLiveBox.innerHTML = `
+      <div style="font-style:italic;margin-bottom:2px">Usłyszano: "${esc(cleaned)}"</div>
+      <div style="font-weight:700">Rozpoznano: ${esc(preview.brand || '—')} | ${esc(preview.size || '—')} | ${esc(preview.autoNote || '—')}</div>
+    `;
+
+    // 1. Wpisujemy markę + model z katalogu i otwieramy kafelki modeli/rozmiarów w razie potrzeby korekty
+    if(parsed.foundBrand && $('#quickBrand')){
+      $('#quickBrand').value = parsed.foundBrand;
+      $('#quickBrand').dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // 2. Wpisujemy rozmiar, nośność, DOT i bieżnik (wyzwala też podgląd i dobór regału!)
     if(parsed.compactSpec && $('#quickSize')){
       $('#quickSize').value = parsed.compactSpec;
       $('#quickSize').dispatchEvent(new Event('input', { bubbles: true }));
     }
+
+    // 3. Zaznaczamy kafelki indeksu prędkości i homologacji
     if(parsed.speedIdx){
       document.querySelectorAll('[data-speed-idx]').forEach(btn => {
-        if(btn.dataset.speedIdx === parsed.speedIdx && !btn.classList.contains('primary')) btn.click();
+        btn.classList.toggle('primary', btn.dataset.speedIdx === parsed.speedIdx);
       });
     }
-    parsed.homs.forEach(h => {
+    if(Array.isArray(parsed.homs)){
       document.querySelectorAll('[data-homologation]').forEach(btn => {
-        if(btn.dataset.homologation === h && !btn.classList.contains('primary')) btn.click();
+        btn.classList.toggle('primary', parsed.homs.includes(btn.dataset.homologation));
       });
-    });
+    }
+
+    // 4. Jeśli padła konkretna półka — wpisujemy ją, w przeciwnym razie odświeżamy sugestię strefy
     if(parsed.loc){
       const locInp = $('#quickTireLocation') || $('#tireLocation');
       if(locInp) locInp.value = parsed.loc;
     }
+    if(typeof updateTirePreview === 'function') updateTirePreview();
+    if(typeof refreshTireShelfUI === 'function') refreshTireShelfUI();
   };
 
   rec.onerror = (event) => {
@@ -2491,12 +2531,16 @@ $('#voiceFillTireBtn')?.addEventListener('click', function(){
     this.textContent = origText;
     this.style.background = '#176b5b';
     if(fullTranscript.trim()){
-      showAppToast(`Zakończono: "${fullTranscript.trim()}" — sprawdź pola i zapisz!`);
+      showAppToast('Wypełniono formularz z głosu — sprawdź lub popraw kafelkami i kliknij + Zapisz oponę!');
     }
+    setTimeout(() => {
+      if (!tireVoiceRec && formLiveBox) formLiveBox.style.display = 'none';
+    }, 5000);
   };
 
   rec.start();
 });
+
 
 
 $('#voiceFillRimBtn')?.addEventListener('click', function(){
