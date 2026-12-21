@@ -4949,6 +4949,48 @@ if (oldQuickSearch) {
     }
   });
 }
+function playVoiceTone(type) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!window._voiceAudioCtx) window._voiceAudioCtx = new AudioCtx();
+    const ctx = window._voiceAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+
+    const now = ctx.currentTime;
+    const playBeep = (freq, startOffset, duration, wave = 'sine', gainVal = 0.25) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      gain.gain.setValueAtTime(0.001, now + startOffset);
+      gain.gain.exponentialRampToValueAtTime(gainVal, now + startOffset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + duration + 0.02);
+    };
+
+    if (type === 'start') {
+      // Wesoły dwuton w górę ("ding-ding" — mów teraz)
+      playBeep(660, 0.00, 0.11, 'sine', 0.28);
+      playBeep(990, 0.12, 0.16, 'sine', 0.30);
+    } else if (type === 'save') {
+      // Trójdźwięk potwierdzenia zapisu (akord C-dur w górę)
+      playBeep(523.25, 0.00, 0.10, 'triangle', 0.28);
+      playBeep(659.25, 0.10, 0.10, 'triangle', 0.28);
+      playBeep(1046.5, 0.20, 0.22, 'triangle', 0.32);
+    } else if (type === 'error') {
+      // Niski dwuton ostrzegawczy (błąd lub wyczyszczenie)
+      playBeep(320, 0.00, 0.14, 'sawtooth', 0.20);
+      playBeep(230, 0.16, 0.20, 'sawtooth', 0.20);
+    }
+  } catch (e) {
+    console.warn('Audio tone error:', e);
+  }
+}
+  
 let handsFreeVoiceActive = false;
 let handsFreeRec = null;
 let handsFreeState = 'IDLE'; // 'IDLE' (czeka na "wprowadź oponę") | 'RECORDING' (zbiera oponę do "zapisz")
@@ -5009,7 +5051,8 @@ function startHandsFreeVoiceLoop() {
 
     // 2. Komenda startu nowej opony: "wprowadź oponę" / "dodaj oponę" / "nowa opona"
     const startMatch = low.match(/\b(?:wprowad[źz]|dodaj|nowa)\s+opon[ęea]\b/i);
-    if (startMatch) {
+      if (startMatch) {
+      playVoiceTone('start');
       handsFreeState = 'RECORDING';
       // Jeśli od razu po komendzie w tym samym zdaniu padły dane opony — zachowujemy je!
       const afterCmd = raw.slice(startMatch.index + startMatch[0].length).trim();
@@ -5043,6 +5086,7 @@ function startHandsFreeVoiceLoop() {
     if (handsFreeState === 'RECORDING') {
       // Komenda resetu bieżącej opony: "od nowa" / "wyczyść"
       if (/\b(od nowa|wyczy[śs][ćc]|anuluj)\b/i.test(low)) {
+        playVoiceTone('error');
         handsFreeBuffer = '';
         updateHandsFreeBanner('🔴 Wyczyszczono — mów parametry opony od nowa (potem „Zapisz”)...', '');
         return;
@@ -5051,6 +5095,7 @@ function startHandsFreeVoiceLoop() {
       // Komenda zapisu: "zapisz" / "zatwierdź" / "gotowe"
       const saveMatch = low.match(/\b(zapisz|zatwierd[źz]|gotowe)\b/i);
       if (saveMatch) {
+        playVoiceTone('save');
         const beforeSave = raw.slice(0, saveMatch.index).trim();
         const finalText = `${handsFreeBuffer} ${beforeSave}`.trim();
         handsFreeState = 'IDLE';
@@ -5087,6 +5132,7 @@ function startHandsFreeVoiceLoop() {
   rec.onend = () => {
     handsFreeRec = null;
     if (handsFreeVoiceActive) {
+      playVoiceTone('start')
       setTimeout(() => startHandsFreeVoiceLoop(), 150);
     }
   };
