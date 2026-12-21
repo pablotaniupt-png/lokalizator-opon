@@ -3724,23 +3724,27 @@ async function saveTireToWaitingRoom(parsed) {
     return;
   }
 
+    const extractCoreSize = (str) => {
+    const m = String(str || '').match(/(\d{3})\s*[\/\-]?\s*(\d{2})\s*[rR]?\s*(\d{2})/);
+    return m ? `${m[1]}/${m[2]}R${m[3]}` : '';
+  };
+
+  const catList = (typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache)) ? tireCatalogCache : [];
+  const spokenBrandModel = String(parsed.brand || '').trim().toLowerCase();
+  const baseSizeClean = extractCoreSize(parsed.size);
+
+  if (!spokenBrandModel || !baseSizeClean) {
+    showAppToast(`Odrzucono (niepełne dane): brak ${!spokenBrandModel ? 'marki/modelu' : 'rozmiaru'} z katalogu.`, 'error');
+    return;
+  }
+
   const matchedInCatalog = catList.some(item => {
     if (!item) return false;
     const fullCatName = `${item.brand || ''} ${item.model || ''}`.trim().toLowerCase();
-    const catSize = String(item.size || '').replace(/\s+/g, '').toUpperCase();
-    return fullCatName === spokenBrandModel && (!catSize || catSize === baseSizeClean);
+    const catCoreSize = extractCoreSize(item.size);
+    return fullCatName === spokenBrandModel && (!catCoreSize || catCoreSize === baseSizeClean);
   });
 
-  if (!matchedInCatalog) {
-    const modelExists = catList.some(item =>
-      `${item.brand || ''} ${item.model || ''}`.trim().toLowerCase() === spokenBrandModel
-    );
-    const reason = modelExists
-      ? `Rozmiar ${baseSizeMatch[1]} nie występuje dla modelu "${parsed.brand}" w KatalogOpon.`
-      : `Nie znaleziono modelu "${parsed.brand}" w KatalogOpon (wymagana pełna marka + model z katalogu).`;
-    showAppToast(`⛔ Zablokowano zapis: ${reason}`, 'error');
-    return;
-  }
 
   const maxOpNum = (tires || []).reduce((max, item) => {
     const m = String(item.serial || '').match(/^OP-?(\d+)$/i);
