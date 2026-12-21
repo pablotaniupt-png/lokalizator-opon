@@ -3702,8 +3702,6 @@ function buildFullWaitingTireFromSpeech(rawText) {
   };
 }
 
-
-
 async function saveTireToWaitingRoom(parsed) {
   if (!parsed || (!parsed.brand && !parsed.size)) {
     showAppToast('Odrzucono: nie rozpoznano marki ani rozmiaru opony.', 'error');
@@ -3714,17 +3712,7 @@ async function saveTireToWaitingRoom(parsed) {
     await ensureTireCatalogLoaded();
   }
 
-  const catList = (typeof tireCatalogCache !== 'undefined' && Array.isArray(tireCatalogCache)) ? tireCatalogCache : [];
-  const spokenBrandModel = String(parsed.brand || '').trim().toLowerCase();
-  const baseSizeMatch = String(parsed.size || '').match(/(\d{3}\/\d{2}\s*R\d{2})/i);
-  const baseSizeClean = baseSizeMatch ? baseSizeMatch[1].replace(/\s+/g, '').toUpperCase() : '';
-
-  if (!spokenBrandModel || !baseSizeClean) {
-    showAppToast(`Odrzucono (niepełne dane): brak ${!spokenBrandModel ? 'marki/modelu' : 'rozmiaru'} z katalogu.`, 'error');
-    return;
-  }
-
-    const extractCoreSize = (str) => {
+  const extractCoreSize = (str) => {
     const m = String(str || '').match(/(\d{3})\s*[\/\-]?\s*(\d{2})\s*[rR]?\s*(\d{2})/);
     return m ? `${m[1]}/${m[2]}R${m[3]}` : '';
   };
@@ -3745,6 +3733,17 @@ async function saveTireToWaitingRoom(parsed) {
     return fullCatName === spokenBrandModel && (!catCoreSize || catCoreSize === baseSizeClean);
   });
 
+  if (!matchedInCatalog) {
+    const modelExists = catList.some(item =>
+      `${item.brand || ''} ${item.model || ''}`.trim().toLowerCase() === spokenBrandModel
+    );
+    const baseSizeDisplay = baseSizeClean.replace('R', ' R');
+    const reason = modelExists
+      ? `Rozmiar ${baseSizeDisplay} nie występuje dla modelu "${parsed.brand}" w KatalogOpon.`
+      : `Nie znaleziono modelu "${parsed.brand}" w KatalogOpon (wymagana pełna marka + model z katalogu).`;
+    showAppToast(`⛔ Zablokowano zapis: ${reason}`, 'error');
+    return;
+  }
 
   const maxOpNum = (tires || []).reduce((max, item) => {
     const m = String(item.serial || '').match(/^OP-?(\d+)$/i);
@@ -3775,6 +3774,7 @@ async function saveTireToWaitingRoom(parsed) {
   await syncFromCloud({ allowMigration: false });
   showAppToast(`✅ Zweryfikowano z katalogiem i dodano: ${tire.brand} ${tire.size}`);
 }
+
 
 
 function startVoiceWaitingRoom() {
