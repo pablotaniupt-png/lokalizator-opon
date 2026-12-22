@@ -2560,10 +2560,26 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
 
     const withoutLoc = lower.replace(/(?:rega[łl]|p[óo][łl]ka|lokalizacja)\s*[a-z0-9\s\/-]+$/i, '').trim();
 
-    let oemCode = '';
-    const gluedAlnum = withoutLoc.replace(/[\s\-]+/g, '');
+     let oemCode = '';
+    const cleanedAlnumWords = withoutLoc
+      .replace(/\b(?:be|b)\b/gi, 'B')
+      .replace(/\b(?:ce|c)\b/gi, 'C')
+      .replace(/\b(?:de|d)\b/gi, 'D')
+      .replace(/\b(?:ef|f)\b/gi, 'F')
+      .replace(/\b(?:gie|g)\b/gi, 'G')
+      .replace(/\b(?:ha|h)\b/gi, 'H')
+      .replace(/\b(?:ka|k)\b/gi, 'K')
+      .replace(/\b(?:el|l)\b/gi, 'L')
+      .replace(/\b(?:em|m)\b/gi, 'M')
+      .replace(/\b(?:en|n)\b/gi, 'N')
+      .replace(/\b(?:pe|p)\b/gi, 'P')
+      .replace(/\b(?:er|r)\b/gi, 'R')
+      .replace(/\b(?:es|s)\b/gi, 'S')
+      .replace(/\b(?:te|t)\b/gi, 'T');
+
+    const gluedAlnum = cleanedAlnumWords.replace(/[\s\-]+/g, '');
     const oemMatch = gluedAlnum.match(/(?:oem|numer|nr)?([a-z0-9]{7})\b/i);
-    if (oemMatch && /\d{5,7}/.test(oemMatch[1])) {
+    if (oemMatch && (oemMatch[1].match(/\d/g) || []).length >= 2) {
       oemCode = oemMatch[1].toUpperCase();
     }
 
