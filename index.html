@@ -4167,10 +4167,16 @@ return m ? [Number(m[3]), Number(m[1]), Number(m[2])] : [];
     return;
   }
 
+    const currentQuickSize = String(document.getElementById('quickSize')?.value || '').replace(/\s+/g, '').toUpperCase();
+
   sizesBox.innerHTML = `<span class="label" style="width:100%;font-size:12px;font-weight:700;color:#0f5145">2. Wybierz rozmiar i nośność (${variants.length}${selectedTireDia ? ' dla ' + selectedTireDia + '"' : ''}):</span>` +
     variants.map((v, idx) => {
       const idxBadge = `${v.loadIndex || ''}${v.speedIndex || ''}`.trim();
-      return `<button type="button" class="btn" data-cat-size-idx="${idx}" style="padding:8px 12px;font-size:13.5px;background:#fff;border:1.5px solid #176b5b;color:#18212b;font-weight:700">${esc(v.size)} <span class="badge" style="margin-left:4px">${esc(idxBadge)}</span></button>`;
+      const vCore = String(v.size || '').replace(/\s+/g, '').toUpperCase();
+      const isPicked = vCore && currentQuickSize.startsWith(vCore);
+      const bg = isPicked ? '#176b5b' : '#fff';
+      const col = isPicked ? '#fff' : '#18212b';
+      return `<button type="button" class="btn" data-cat-size-idx="${idx}" style="padding:8px 12px;font-size:13.5px;background:${bg};border:1.5px solid #176b5b;color:${col};font-weight:700">${esc(v.size)} <span class="badge" style="margin-left:4px">${esc(idxBadge)}</span></button>`;
     }).join('');
   sizesBox.style.display = 'flex';
 
@@ -4178,6 +4184,13 @@ return m ? [Number(m[3]), Number(m[1]), Number(m[2])] : [];
     btn.addEventListener('click', () => {
       const picked = variants[Number(btn.dataset.catSizeIdx)];
       if (!picked) return;
+
+      sizesBox.querySelectorAll('[data-cat-size-idx]').forEach(b => {
+        b.style.background = '#fff';
+        b.style.color = '#18212b';
+      });
+      btn.style.background = '#176b5b';
+      btn.style.color = '#fff';
 
       const sizeInp = document.getElementById('quickSize');
       if (sizeInp) {
@@ -4198,6 +4211,7 @@ return m ? [Number(m[3]), Number(m[1]), Number(m[2])] : [];
     });
   });
 }
+
 
 
 async function fetchTireCatalogSuggestions() {
@@ -5287,6 +5301,78 @@ function toggleHandsFreeVoice(forceState) {
 }
 
 document.getElementById('voiceHandsFreeCmdBtn')?.addEventListener('click', () => toggleHandsFreeVoice());
+window.showAppPrompt = function(message, defaultValue = '', title = 'Zmiana lokalizacji') {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:14px;max-width:400px;width:100%;padding:18px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2)">
+        <div style="font-weight:800;font-size:16px;color:#0f172a;margin-bottom:6px">${esc(title)}</div>
+        <div style="font-size:13.5px;color:#475569;margin-bottom:12px;white-space:pre-line">${esc(message)}</div>
+        <input id="customPromptInput" type="text" value="${esc(defaultValue)}" style="width:100%;padding:10px 12px;border:1.5px solid #176b5b;border-radius:8px;font-size:15px;font-weight:700;margin-bottom:14px;box-sizing:border-box">
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" id="customPromptCancel" class="btn" style="padding:8px 14px">Anuluj</button>
+          <button type="button" id="customPromptOk" class="btn primary" style="padding:8px 14px;background:#176b5b;border-color:#176b5b">Zapisz</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const inp = overlay.querySelector('#customPromptInput');
+    const cleanup = (val) => { overlay.remove(); resolve(val); };
+
+    inp.focus();
+    inp.select();
+
+    overlay.querySelector('#customPromptCancel').onclick = () => cleanup(null);
+    overlay.querySelector('#customPromptOk').onclick = () => cleanup(inp.value);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); cleanup(inp.value); }
+      if (e.key === 'Escape') { e.preventDefault(); cleanup(null); }
+    });
+  });
+};
+
+// Nadpisujemy quickChangeTireLocation, aby używało własnego okienka bez nazwy domeny
+window.quickChangeTireLocation = async function(tireId) {
+  const t = (tires || []).find(x => x.id === tireId);
+  if (!t) return;
+
+  const autoSuggested = typeof window.autoAssignTireShelf === 'function' ? window.autoAssignTireShelf(t.size) : '';
+  const currentLoc = String(t.location || '').toUpperCase() === 'POCZEKALNIA'
+    ? autoSuggested
+    : (typeof normalizeTireShelf === 'function' ? normalizeTireShelf(t.location) : (t.location || autoSuggested));
+
+  const newLoc = await window.showAppPrompt(
+    `Podaj nową półkę dla ${t.serial} (${t.brand || ''} ${t.size || ''}):\nPrzykłady: 17" 1/1, 18" 2/3 lub POCZEKALNIA`,
+    currentLoc,
+    '📍 Zmiana półki'
+  );
+
+  if (newLoc === null) return;
+  const cleanLoc = newLoc.trim();
+  if (!cleanLoc) {
+    showAppToast('Lokalizacja nie może być pusta.', 'error');
+    return;
+  }
+
+  const isWaiting = cleanLoc.toUpperCase() === 'POCZEKALNIA';
+  const updated = {
+    ...t,
+    location: isWaiting ? 'POCZEKALNIA' : cleanLoc,
+    status: isWaiting ? 'Poczekalnia' : 'Na magazynie',
+    updatedAt: new Date().toISOString()
+  };
+
+  try {
+    setSyncStatus('Zmienianie lokalizacji…');
+    await updateRemote(updated);
+    await syncFromCloud({ allowMigration: false });
+    showAppToast(`📍 Przeniesiono ${t.serial} → ${updated.location}`);
+  } catch (err) {
+    showAppToast('Nie udało się zmienić lokalizacji: ' + err.message, 'error');
+  }
+};
 
 </script>
 <datalist id="locationSuggestions"></datalist>
