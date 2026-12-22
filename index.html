@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pl"
-<meta charset="utf-8">
+<meta charset="utf-8"
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111827">
 <meta name="description" content="Lokalizator opon – szybkie wyszukiwanie i zarządzanie lokalizacją opon.">
@@ -4230,7 +4230,9 @@ async function fetchTireCatalogSuggestions() {
   // Gdy wpisujesz markę z ręki, nie ograniczamy wyników do wcześniej klikniętej średnicy
   const activeDia = sizeMatch ? sizeMatch[3] : (brandFirstWord ? '' : selectedTireDia);
 
-  if (!brandFirstWord && !sizeQuery && !activeDia) {
+  const effectiveDia = String(activeDia || (typeof selectedTireDia !== 'undefined' && selectedTireDia ? selectedTireDia : '')).trim();
+
+  if (!brandFirstWord && !sizeQuery && !effectiveDia) {
     box.style.display = 'none';
     box.innerHTML = '';
     sizesBox.style.display = 'none';
@@ -4252,16 +4254,18 @@ async function fetchTireCatalogSuggestions() {
     if (brandFirstWord && !bLow.includes(brandFirstWord)) return false;
     if (modelRest && !mLow.includes(modelRest) && !`${bLow} ${mLow}`.includes(`${brandFirstWord} ${modelRest}`)) return false;
     if (sizeQuery && !sCompact.includes(sizeQuery)) return false;
-    if (activeDia) {
+    if (effectiveDia) {
       const mDia = sCompact.match(/R(\d{2})/);
-      if (!mDia || mDia[1] !== activeDia) return false;
+      if (!mDia || mDia[1] !== effectiveDia) return false;
     }
     return true;
   });
 
   if (!lastCatalogMatches.length) {
-    box.style.display = 'none';
-    box.innerHTML = '';
+    box.innerHTML = effectiveDia
+      ? `<span class="label" style="font-size:12.5px;color:#b45309;font-weight:700">Brak modeli w katalogu dla wybranej średnicy ${effectiveDia}".</span>`
+      : '';
+    box.style.display = effectiveDia ? 'flex' : 'none';
     sizesBox.style.display = 'none';
     sizesBox.innerHTML = '';
     return;
@@ -4274,6 +4278,7 @@ async function fetchTireCatalogSuggestions() {
   });
 
   const list = [...uniqueModels.values()].slice(0, 15);
+
   box.innerHTML = `<span class="label" style="width:100%;font-size:12px;font-weight:700;color:#0f5145">1. Wybierz model z katalogu${activeDia ? ' (' + activeDia + '")' : ''}:</span>` +
     list.map((m, idx) => {
       const key = `${m.brand}|${m.model}|${m.season}`;
