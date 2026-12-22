@@ -2560,14 +2560,18 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
 
     const withoutLoc = lower.replace(/(?:rega[łl]|p[óo][łl]ka|lokalizacja)\s*[a-z0-9\s\/-]+$/i, '').trim();
 
-     let oemCode = '';
+       let oemCode = '';
     const cleanedAlnumWords = withoutLoc
+      .replace(/\b(?:de\s*e|d\s*e)\b/gi, 'DE')
+      .replace(/\b(?:a\s*ce|ac)\b/gi, 'AC')
+      .replace(/(\d)\s*de\b/gi, '$1DE')
+      .replace(/\b(?:a|ha)\b/gi, 'A')
       .replace(/\b(?:be|b)\b/gi, 'B')
       .replace(/\b(?:ce|c)\b/gi, 'C')
       .replace(/\b(?:de|d)\b/gi, 'D')
+      .replace(/\b(?:e|he)\b/gi, 'E')
       .replace(/\b(?:ef|f)\b/gi, 'F')
       .replace(/\b(?:gie|g)\b/gi, 'G')
-      .replace(/\b(?:ha|h)\b/gi, 'H')
       .replace(/\b(?:ka|k)\b/gi, 'K')
       .replace(/\b(?:el|l)\b/gi, 'L')
       .replace(/\b(?:em|m)\b/gi, 'M')
@@ -2577,8 +2581,10 @@ $('#voiceFillRimBtn')?.addEventListener('click', function(){
       .replace(/\b(?:es|s)\b/gi, 'S')
       .replace(/\b(?:te|t)\b/gi, 'T');
 
-    const gluedAlnum = cleanedAlnumWords.replace(/[\s\-]+/g, '');
-    const oemMatch = gluedAlnum.match(/(?:oem|numer|nr)?([a-z0-9]{7})\b/i);
+    const stripKeywords = cleanedAlnumWords
+      .replace(/\b(?:oem|numer|nr|felga|felgi|sztuk[ai]?|ilo[śs][ćc]|prz[óo]d|ty[łl])\b/gi, ' ')
+      .replace(/[^a-z0-9]/gi, '');
+    const oemMatch = stripKeywords.match(/([a-z0-9]{7})/i);
     if (oemMatch && (oemMatch[1].match(/\d/g) || []).length >= 2) {
       oemCode = oemMatch[1].toUpperCase();
     }
