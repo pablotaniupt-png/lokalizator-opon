@@ -4151,6 +4151,7 @@ document.addEventListener('click', e => {
     selectedTireDia = wasActive ? '' : diaBtn.dataset.tireDia;
     if (!wasActive) diaBtn.classList.add('primary');
     selectedCatalogModelKey = '';
+    if (typeof updateTireDiaStatusBadge === 'function') updateTireDiaStatusBadge();
     if (typeof refreshTireShelfUI === 'function') refreshTireShelfUI();
     fetchTireCatalogSuggestions();
     return;
@@ -4158,12 +4159,15 @@ document.addEventListener('click', e => {
 
   const brandBtn = e.target.closest('[data-tire-brand]');
   if (brandBtn) {
+    document.querySelectorAll('[data-tire-brand]').forEach(b => b.classList.remove('primary'));
+    brandBtn.classList.add('primary');
     const brandInp = document.getElementById('quickBrand');
     if (brandInp) brandInp.value = brandBtn.dataset.tireBrand;
     selectedCatalogModelKey = '';
     fetchTireCatalogSuggestions();
   }
 });
+
 
 function renderCatalogSizeChips() {
   const boxes = ensureCatalogContainers();
