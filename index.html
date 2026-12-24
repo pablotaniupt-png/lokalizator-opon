@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pl">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111827">
 <meta name="description" content="Lokalizator opon – szybkie wyszukiwanie i zarządzanie lokalizacją opon.">
@@ -189,73 +189,112 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 <div><h2 style="margin:0 0 4px">Dodaj oponę</h2><div class="label">Wpisz dane opony i przypisz jej miejsce w magazynie.</div></div>
 </div>
 <button type="button" class="btn" id="voiceFillTireBtn" style="background:#176b5b;color:#fff;font-weight:700">🎤 Dyktuj oponę</button>
-  <form id="quickTireForm" style="margin-top:16px">
-<div class="field full">
-  <label>0. Średnica felgi (opcjonalnie — zawęża modele i wybiera strefę regałów)</label>
-  <div id="tireDiameterTiles" style="display:flex;gap:8px;flex-wrap:wrap">
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="14">14"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="15">15"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="16">16"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="17">17"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="18">18"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="19">19"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="20">20"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="21">21"</button>
-    <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="22">22"</button>
+<form id="quickTireForm" style="margin-top:16px">
+  <!-- KROK 0: ŚREDNICA (OPCJONALNIE) -->
+  <div class="field full" style="margin-bottom:12px">
+    <label>0. Średnica felgi <span class="label" style="display:inline">(opcjonalnie — zawęża modele i strefę regałów)</span></label>
+    <div id="tireDiameterTiles" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="14">14"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="15">15"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="16">16"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="17">17"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="18">18"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="19">19"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="20">20"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="21">21"</button>
+      <button type="button" class="btn" style="padding:10px 14px;font-size:15px;font-weight:700" data-tire-dia="22">22"</button>
+    </div>
   </div>
-</div>
-<div class="form-grid">
-<div class="field full">
-<label>1. Marka (i opcjonalnie model)</label>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Michelin">Michelin</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Pirelli">Pirelli</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Continental">Continental</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Bridgestone">Bridgestone</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Goodyear">Goodyear</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Dunlop">Dunlop</button>
-<button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Hankook">Hankook</button>
-</div>
-<input id="quickBrand" placeholder="Wybrana marka (opcjonalnie dopisz model)">
-<div id="tireCatalogModelsBox" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
-  <div id="tireCatalogSizesBox" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
-</div>
-<div class="field full">
-<label>2. Rozmiar + Nośność + Rok DOT + Bieżnik <span class="label" style="display:inline">(same liczby, np. <b>2753520 102 20 6,3</b>)</span></label>
-<input id="quickSize" inputmode="decimal" placeholder="np. 2753520 102 20 6,3">
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
-<span class="label" style="font-size:12px">Prędkość:</span>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="R">R</button>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="S">S</button>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="T">T</button>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="U">U</button>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="H">H</button>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="V">V</button>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="W">W</button>
-<button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="Y">Y</button>
-</div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
-<span class="label" style="font-size:12px">Homologacja:</span>
-<button type="button" class="btn" style="padding:10px 16px;font-size:15px;min-width:54px" data-homologation="*">*</button>
-<button type="button" class="btn" style="padding:10px 16px;font-size:15px" data-homologation="RSC">RSC</button>
-<button type="button" class="btn" style="padding:10px 16px;font-size:15px" data-homologation="MO">MO</button>
-<button type="button" class="btn" style="padding:10px 16px;font-size:15px" data-homologation="MOE">MOE</button>
-<button type="button" class="btn" style="padding:10px 16px;font-size:15px" data-homologation="MO1">MO1</button>
-</div>
-<div id="quickTirePreview" class="label" style="margin-top:8px;font-size:14px;color:#176b5b;font-weight:700"></div>
-</div>
-<div class="field">
-  <label>3. Lokalizacja (półka — zostaw puste dla automatu)</label>
-  <input id="quickTireLocation" list="tireLocationSuggestions" placeholder="np. 2/1 (automat dobierze przy zapisie)">
-<datalist id="tireLocationSuggestions"></datalist>
 
-<div class="field full"><label>Dodatkowe uwagi (opcjonalnie)</label><textarea id="quickNotes" rows="2" placeholder="DOT i bieżnik (±0,5 mm) dopiszą się automatycznie"></textarea></div>
-</div>
-<div class="actions">
-<button class="btn primary save-main" type="submit">+ Zapisz oponę</button>
-</div>
+  <div class="form-grid">
+    <!-- KROK 1 i 2: MARKA -> KAFELKI MODELI -> KAFELKI ROZMIARÓW -->
+    <div class="field full">
+      <label>1. Wybierz markę (lub wpisz inną poniżej)</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Michelin">Michelin</button>
+        <button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Pirelli">Pirelli</button>
+        <button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Continental">Continental</button>
+        <button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Bridgestone">Bridgestone</button>
+        <button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Goodyear">Goodyear</button>
+        <button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Dunlop">Dunlop</button>
+        <button type="button" class="btn" style="padding:10px 15px;font-size:15px" data-tire-brand="Hankook">Hankook</button>
+      </div>
+      <input id="quickBrand" placeholder="Inna marka lub wpisz nazwę modelu z katalogu...">
+      <div id="tireCatalogModelsBox" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+      <div id="tireCatalogSizesBox" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+    </div>
+
+    <!-- KROK 3: ROZMIAR I NOŚNOŚĆ -->
+    <div class="field full">
+      <label>2. Rozmiar i indeks nośności <span class="label" style="display:inline">(wybierz kafelek wyżej lub wpisz ręcznie, np. <b>2254517 94</b>)</span></label>
+      <input id="quickSize" inputmode="decimal" placeholder="np. 225/45 R17 94">
+    </div>
+
+    <!-- KROK 4: INDEKS PRĘDKOŚCI -->
+    <div class="field full" id="stepSpeedBox">
+      <label>3. Indeks prędkości</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="R">R</button>
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="S">S</button>
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="T">T</button>
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="U">U</button>
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="H">H</button>
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="V">V</button>
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="W">W</button>
+        <button type="button" class="btn" style="padding:10px 14px;font-size:15px;min-width:46px" data-speed-idx="Y">Y</button>
+      </div>
+    </div>
+
+    <!-- KROK 5: ROK DOT (2017–2026) + HOMOLOGACJA -->
+    <div class="field full" id="stepDotHomBox">
+      <label>4. Rok produkcji (DOT) oraz Homologacja</label>
+      <div id="tireDotYearTiles" style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="17">2017</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="18">2018</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="19">2019</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="20">2020</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="21">2021</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="22">2022</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="23">2023</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="24">2024</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="25">2025</button>
+        <button type="button" class="btn" style="padding:9px 12px;font-size:14px;font-weight:700" data-dot-year="26">2026</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="label" style="font-size:12px">Homologacja:</span>
+        <button type="button" class="btn" style="padding:9px 15px;font-size:15px;min-width:54px" data-homologation="*">*</button>
+        <button type="button" class="btn" style="padding:9px 15px;font-size:15px" data-homologation="RSC">RSC</button>
+        <button type="button" class="btn" style="padding:9px 15px;font-size:15px" data-homologation="MO">MO</button>
+        <button type="button" class="btn" style="padding:9px 15px;font-size:15px" data-homologation="MOE">MOE</button>
+        <button type="button" class="btn" style="padding:9px 15px;font-size:15px" data-homologation="MO1">MO1</button>
+      </div>
+    </div>
+
+    <!-- KROK 6: BIEŻNIK (RĘCZNIE) I LOKALIZACJA -->
+    <div class="field">
+      <label>5. Bieżnik w mm <span class="label" style="display:inline">(np. wpisz <b>65</b> → 6,5 mm)</span></label>
+      <input id="quickTreadInput" inputmode="decimal" placeholder="np. 65 lub 6,5">
+    </div>
+    <div class="field">
+      <label>6. Lokalizacja (półka — puste = automat)</label>
+      <input id="quickTireLocation" list="tireLocationSuggestions" placeholder="np. 5/2 lub 19&quot; 5/2">
+      <datalist id="tireLocationSuggestions"></datalist>
+    </div>
+
+    <div class="field full">
+      <div id="quickTirePreview" class="label" style="font-size:14px;color:#176b5b;font-weight:700"></div>
+    </div>
+    <div class="field full">
+      <label>Dodatkowe uwagi (opcjonalnie)</label>
+      <textarea id="quickNotes" rows="2" placeholder="DOT i bieżnik (±0,5 mm) dopiszą się automatycznie"></textarea>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn primary save-main" type="submit">+ Zapisz oponę</button>
+  </div>
 </form>
 </div>
+
 <!-- MODUŁ POCZEKALNI I DYKTOWANIA GŁOSOWEGO -->
 <div id="waitingRoomPanel" class="card" style="margin-top:16px;background:#f8fafc;border:2px solid #cbd5e1">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -269,7 +308,9 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
       </button>
       <button type="button" id="voiceWaitingContinuousBtn" class="btn" title="Po zapisaniu automatycznie nasłuchuje kolejnej opony">
         🔁 Tryb ciągły: WYŁ
-        <button type="button" class="btn" id="voiceHandsFreeCmdBtn" style="font-weight:700;border-color:#0f766e;color:#0f5145">🗣️ Komendy głosowe: WYŁ</button>
+      </button>
+      <button type="button" id="voiceHandsFreeCmdBtn" class="btn" style="font-weight:700;border-color:#0f766e;color:#0f5145">
+        🗣️ Komendy głosowe: WYŁ
       </button>
     </div>
   </div>
@@ -5487,6 +5528,69 @@ window.saveTireToWaitingRoom = async function(parsed) {
   await syncFromCloud({ allowMigration: false });
   showAppToast(`✅ Dodano do poczekalni: ${tire.brand} ${tire.size}`);
 };
+let selectedDotYearCode = '';
+
+function syncSizeWithDotAndTread() {
+  const sizeInp = document.getElementById('quickSize');
+  const treadInp = document.getElementById('quickTreadInput');
+  if (!sizeInp) return;
+
+  // Wyciągamy z #quickSize bazowy rozmiar + nośność (pomijając stary DOT i bieżnik na końcu)
+  let basePart = sizeInp.value.trim();
+  const mBase = basePart.match(/^(\d{3}\s*[\/\-]?\s*\d{2}\s*[rR]?\s*\d{2}(?:\s+\d{2,3})?|\d{7}(?:\s+\d{2,3})?)/);
+  if (mBase) {
+    basePart = mBase[1].trim();
+  }
+
+  let treadFormatted = '';
+  if (treadInp && treadInp.value.trim()) {
+    const rawT = treadInp.value.trim().replace('.', ',');
+    if (/^\d{2}$/.test(rawT)) {
+      treadFormatted = `${rawT[0]},${rawT[1]}`;
+    } else if (/^\d$/.test(rawT)) {
+      treadFormatted = `${rawT},0`;
+    } else {
+      treadFormatted = rawT;
+    }
+  }
+
+  const combined = [basePart, selectedDotYearCode, treadFormatted].filter(Boolean).join(' ');
+  if (combined && sizeInp.value.trim() !== combined) {
+    sizeInp.value = combined;
+    sizeInp.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (typeof updateTirePreview === 'function') updateTirePreview();
+}
+
+document.querySelectorAll('[data-dot-year]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const yr = btn.dataset.dotYear;
+    const isAlready = btn.classList.contains('primary');
+    document.querySelectorAll('[data-dot-year]').forEach(b => b.classList.remove('primary'));
+
+    if (isAlready) {
+      selectedDotYearCode = '';
+    } else {
+      btn.classList.add('primary');
+      selectedDotYearCode = yr;
+      // Automatycznie przenosi kursor do pola Bieżnik po kliknięciu roku!
+      document.getElementById('quickTreadInput')?.focus();
+    }
+    syncSizeWithDotAndTread();
+  });
+});
+
+document.getElementById('quickTreadInput')?.addEventListener('input', syncSizeWithDotAndTread);
+
+// Reset kafelków roku i bieżnika po zapisaniu opony
+document.getElementById('quickTireForm')?.addEventListener('submit', () => {
+  setTimeout(() => {
+    selectedDotYearCode = '';
+    document.querySelectorAll('[data-dot-year]').forEach(b => b.classList.remove('primary'));
+    const tr = document.getElementById('quickTreadInput');
+    if (tr) tr.value = '';
+  }, 150);
+});
 
 </script>
 <datalist id="locationSuggestions"></datalist>
